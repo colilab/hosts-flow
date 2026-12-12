@@ -136,6 +136,15 @@ sed -i '' -E "s/(MARKETING_VERSION:[[:space:]]*\")[^\"]+(\")/\\1${new}\\2/" "$PR
 
 git -C "$ROOT" add "$PROJECT_YML" "$PBXPROJ"
 
+# Only stable releases on main (rel/fix) get a changelog delimiter;
+# develop (pre) and quality (rc) versions don't.
+case "$releaseType" in
+  ""|fix)
+    "$ROOT/Scripts/stamp-changelog.sh" "$new"
+    git -C "$ROOT" add "$ROOT/CHANGELOG.md"
+    ;;
+esac
+
 case "$releaseType" in
   "")
     git -C "$ROOT" commit -m "chore(release): 💯 release $new"

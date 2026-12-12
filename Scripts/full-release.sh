@@ -118,7 +118,8 @@ echo "→ creating draft GitHub release $new"
 # --- 5. Commit + tag + push --------------------------------------------------
 
 echo "→ committing version bump and tagging $new"
-git -C "$ROOT" add "$PROJECT_YML" "$PBXPROJ"
+"$ROOT/Scripts/stamp-changelog.sh" "$new"
+git -C "$ROOT" add "$PROJECT_YML" "$PBXPROJ" "$ROOT/CHANGELOG.md"
 git -C "$ROOT" commit -m "chore(release): 💯 release $new"
 git -C "$ROOT" tag -a "$new" -m "🏷️ Release $new"
 git -C "$ROOT" push --follow-tags
