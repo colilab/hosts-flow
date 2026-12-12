@@ -6,12 +6,27 @@ struct MenuBarLabel: View {
     @Query(filter: #Predicate<Profile> { $0.isActive && !$0.isReadOnly })
     private var activeProfiles: [Profile]
     @Environment(ProfileStore.self) private var store
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Image("MenuBarIcon")
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(iconColor)
             .help(tooltip)
+            // The label lives as long as the app: it brings up the main window, where the
+            // write-error alert and the helper sheets are shown, even when the window is closed.
+            // Each is watched on its own, so a new failure opens the window even while the other is set.
+            .onChange(of: store.lastWriteError) { _, error in
+                if error != nil { showMainWindow() }
+            }
+            .onChange(of: store.helperPrompt) { _, prompt in
+                if prompt != nil { showMainWindow() }
+            }
+    }
+
+    private func showMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: "main")
     }
 
     private var iconColor: Color {

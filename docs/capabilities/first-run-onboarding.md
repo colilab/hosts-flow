@@ -252,7 +252,7 @@ The write that follows adoption SHALL rewrite the managed block from the active 
 
 ### Requirement: Adoption when the write does not go through
 
-The new profile SHALL be created and the wizard marked completed before the write is attempted, and the adopted records SHALL stay pending removal, across a quit of Host Flow too, until a write of /etc/hosts succeeds. When the system component is missing at adoption, Host Flow SHALL ask to install it ([privileged-helper](privileged-helper.md)) and MUST NOT touch /etc/hosts. The first successful write after adoption, whether the one that follows the installation, the one started by Retry in the write-error alert, the one when the main window opens or the one after a change, SHALL remove the pending records as the write that follows adoption does; later writes are normal writes ([hosts-file-sync](hosts-file-sync.md)). "Clean /etc/hosts" SHALL discard the pending removal, because it deletes the profiles that hold the adopted records, which therefore stay in the file outside the block.
+The new profile SHALL be created and the wizard marked completed before the write is attempted, and the adopted records SHALL stay pending removal, across a quit of Host Flow too, until a write of /etc/hosts succeeds. When the system component is missing at adoption, Host Flow SHALL ask to install it ([privileged-helper](privileged-helper.md)) and MUST NOT touch /etc/hosts. The first successful write after adoption, whether the one that follows the installation, the one started by Retry in the write-error alert, the one at the launch of Host Flow or the one after a change, SHALL remove the pending records as the write that follows adoption does; later writes are normal writes ([hosts-file-sync](hosts-file-sync.md)). "Clean /etc/hosts" SHALL discard the pending removal, because it deletes the profiles that hold the adopted records, which therefore stay in the file outside the block.
 
 #### Scenario: System component missing at adoption
 
@@ -283,7 +283,7 @@ The new profile SHALL be created and the wizard marked completed before the writ
 
 - **GIVEN** the records were adopted while the system component was missing and the install prompt was cancelled
 - **AND** the user quit Host Flow and installed the system component from Settings in another session without any write succeeding
-- **WHEN** the main window opens and its launch write succeeds
+- **WHEN** Host Flow launches and its launch write succeeds
 - **THEN** `10.0.0.5 api.local` no longer appears outside the managed block
 - **AND** the managed block holds `10.0.0.5 api.local` under the new profile
 

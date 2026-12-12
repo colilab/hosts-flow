@@ -30,6 +30,12 @@ final class ProfileStore {
 
     @ObservationIgnored
     private var writeDebouncer: Task<Void, Never>?
+    /// The writes of /etc/hosts still running, kept so that quitting can wait for all of them.
+    @ObservationIgnored
+    private var writesInFlight: [UUID: Task<Void, Never>] = [:]
+    /// Set once the app is quitting: a write that fails then raises neither a sheet nor the alert.
+    @ObservationIgnored
+    private var isQuitting = false
 
     private static let debounceInterval: Duration = .milliseconds(500)
     private static let onboardingCompletedKey = "hostflow.onboarding.firstRun.completed"
@@ -243,31 +249,50 @@ final class ProfileStore {
         }
     }
 
-    /// Runs a write of /etc/hosts, keeping `isWritingHosts` on until it and any diagnosis end.
+    /// Runs a write of /etc/hosts, keeping `isWritingHosts` on until every write and its diagnosis end.
     /// A connection the helper refuses or drops is diagnosed: a missing registration or an
     /// outdated helper raises the matching sheet, anything else the write-error alert.
     private func performWrite(_ write: @escaping @MainActor () async throws -> Void) {
+        let id = UUID()
         isWritingHosts = true
         lastWriteError = nil
         writeFailedOnHelper = false
-        Task { @MainActor [weak self] in
-            defer { self?.isWritingHosts = false }
+        writesInFlight[id] = Task { @MainActor [weak self] in
+            defer { self?.endWrite(id) }
             do {
                 try await write()
                 self?.lastWriteAt = Date()
-            } catch HostFlowClientError.connectionFailed {
-                switch await HelperInstaller.shared.diagnose() {
-                case .notRegistered:
-                    self?.helperPrompt = .install
-                    self?.writeFailedOnHelper = true
-                case .outdated:
-                    self?.helperPrompt = .update
-                    self?.writeFailedOnHelper = true
-                case .refused: self?.lastWriteError = HostFlowClientError.refused.localizedDescription
-                }
             } catch {
-                self?.lastWriteError = error.localizedDescription
+                guard self?.isQuitting == false else { return }
+                await self?.reportWriteFailure(error)
             }
+        }
+    }
+
+    private func endWrite(_ id: UUID) {
+        writesInFlight[id] = nil
+        isWritingHosts = !writesInFlight.isEmpty
+    }
+
+    /// Shows a failed write: a connection the helper refuses or drops is diagnosed first.
+    @MainActor
+    private func reportWriteFailure(_ error: Error) async {
+        switch error {
+        case HostFlowClientError.connectionFailed:
+            let diagnosis = await HelperInstaller.shared.diagnose()
+            // The quit may have started while the diagnosis ran.
+            guard !isQuitting else { return }
+            switch diagnosis {
+            case .notRegistered:
+                helperPrompt = .install
+                writeFailedOnHelper = true
+            case .outdated:
+                helperPrompt = .update
+                writeFailedOnHelper = true
+            case .refused: lastWriteError = HostFlowClientError.refused.localizedDescription
+            }
+        default:
+            lastWriteError = error.localizedDescription
         }
     }
 
@@ -360,11 +385,29 @@ final class ProfileStore {
         writeHostsImmediate(context: context)
     }
 
-    func flushPendingWrite(context: ModelContext) {
-        guard writeDebouncer != nil else { return }
-        writeDebouncer?.cancel()
-        writeDebouncer = nil
-        writeHostsImmediate(context: context)
+    /// Whether quitting now would drop a scheduled write or cut one in progress.
+    var hasWriteToFlush: Bool { writeDebouncer != nil || !writesInFlight.isEmpty }
+
+    /// Starts the scheduled write at once and waits for every write in progress, again until none
+    /// is left, so that a change made while the quit waits is written too. The app is quitting:
+    /// a missing helper skips the write, and a failure shows nothing.
+    @MainActor
+    func flushBeforeQuit(context: ModelContext) async {
+        isQuitting = true
+        while hasWriteToFlush {
+            if writeDebouncer != nil {
+                writeDebouncer?.cancel()
+                writeDebouncer = nil
+                HelperInstaller.shared.refreshStatus()
+                if HelperInstaller.shared.isInstalled,
+                   let profiles = try? context.fetch(FetchDescriptor<Profile>()) {
+                    startWrite(profiles: profiles)
+                }
+            }
+            for write in Array(writesInFlight.values) {
+                await write.value
+            }
+        }
     }
 
     func resetManagedBlock(context: ModelContext) {
@@ -409,7 +452,7 @@ final class ProfileStore {
     private func writeHostsImmediate(context: ModelContext) {
         HelperInstaller.shared.refreshStatus()
         if !HelperInstaller.shared.isInstalled {
-            helperPrompt = .install
+            if !isQuitting { helperPrompt = .install }
             return
         }
         let descriptor = FetchDescriptor<Profile>()

@@ -1,5 +1,32 @@
 # Changelog
 
+## [2026-12-12] — Launch and quit work no longer tied to the main window
+
+**Type:** bugfix
+
+### Changes
+- **Launch work lives as long as the app.** A new `AppDelegate` (attached with `@NSApplicationDelegateAdaptor`) writes /etc/hosts once at launch and starts the /etc/hosts watcher. Reopening the main window no longer rewrites /etc/hosts, and the Default profile follows external edits with the window closed too.
+- **Quit waits for the last write.** With a write scheduled or running, the quit is held (`.terminateLater`) until every write in flight ends, changes made during the wait included, bounded by the 10 s XPC timeout. A missing component or a failed write at quit shows nothing.
+- **External edits right after an own write are no longer ignored.** The mtime (±2 s) and `isWritingHosts` filters of the watcher are gone; the reconciliation that follows an own write changes nothing, because writes never touch the system entries outside the block.
+- **Write alerts open the main window.** When the write-error alert or the install/update sheet of the system component must appear and the main window is closed, the menu bar label opens it in front.
+- **⌘, opens Settings** from a Host Flow window (only ⌘Q worked before), through a `CommandGroup(replacing: .appSettings)` that activates the app first.
+- From the code review, fixed: overlapping writes are all awaited at quit and keep the progress indicator on until the last one ends; a diagnosis still running when the quit starts no longer raises a sheet; a new failure opens the window even while an earlier prompt is pending.
+- Left open (code review): a restore from the JSON copies brings profiles back inactive, so the launch write removes the managed block (already a known defect), and profile names with a newline are accepted outside the JSON import.
+- Scenarios checked by code reading, apart from the launch write from `AppDelegate`, which was observed by running the Debug build.
+
+### Files modified
+- `HostFlow/App/AppDelegate.swift` — new: launch write, watcher, quit held until the writes end
+- `HostFlow/App/HostFlowApp.swift` — delegate adaptor and its configuration, ⌘, Settings command
+- `HostFlow/App/ContentView.swift` — `.task` keeps only the first-run wizard check; watcher and quit flush removed
+- `HostFlow/Stores/ProfileStore.swift` — writes in flight tracked, `hasWriteToFlush` and `flushBeforeQuit` replace `flushPendingWrite`, no prompt or alert while quitting
+- `HostFlow/Helpers/HostsFileWatcher.swift` — echo suppression removed
+- `HostFlow/Views/MenuBar/MenuBarView.swift` — `MenuBarLabel` opens the main window for a write error or a component prompt
+- `HostFlow/HostFlow.xcodeproj/project.pbxproj` — regenerated with the new file
+- `docs/capabilities/hosts-file-sync.md` — write at launch, pending write at quit, external edits with the window closed, reconciliation after own writes, write alerts with the window closed
+- `docs/capabilities/first-run-onboarding.md` — pending removal cleared by the launch write
+- `docs/capabilities/menu-bar.md` — keyboard shortcuts with a window in focus
+- `docs/architecture.md` — modules, scenes and bootstrap, write path, watching /etc/hosts
+
 ## [2026-12-12] — System component: diagnosed failures, timeout, responsive install
 
 **Type:** bugfix

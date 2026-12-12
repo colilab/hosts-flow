@@ -166,6 +166,22 @@ The "Quit" item, the last of the menu after a divider, SHALL quit Host Flow and 
 - **WHEN** the user chooses "Quit" in the menu
 - **THEN** Host Flow quits and its icon leaves the menu bar
 
+### Requirement: Keyboard shortcuts with a window in focus
+
+With a Host Flow window in focus, ⌘, SHALL open the Settings window in front and ⌘Q SHALL quit Host Flow, even though Host Flow shows no menu of its own in the system menu bar.
+
+#### Scenario: ⌘, from the main window
+
+- **GIVEN** the main window of Host Flow is in focus
+- **WHEN** the user presses ⌘,
+- **THEN** the Settings window opens in front of the main window
+
+#### Scenario: ⌘Q from the main window
+
+- **GIVEN** the main window of Host Flow is in focus
+- **WHEN** the user presses ⌘Q
+- **THEN** Host Flow quits and its icon leaves the menu bar
+
 ## States
 
 ```mermaid

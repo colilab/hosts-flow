@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import AppKit
 
 private struct FirstRunPayload: Identifiable {
     let id = UUID()
@@ -14,7 +13,6 @@ struct ContentView: View {
     @Environment(\.modelContext) private var context
     @Environment(ProfileStore.self) private var store
     @Environment(AppSettings.self) private var settings
-    @State private var watcher = HostsFileWatcher()
     @State private var firstRunHosts: ClassifiedHosts?
 
     var body: some View {
@@ -76,15 +74,10 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .task {
-            store.seedIfNeeded(context: context)
-            store.applyOnLaunch(context: context)
-            watcher.start(profileStore: store, context: context)
+            // The launch write and the watcher run in AppDelegate; only the wizard belongs to the window.
             if store.shouldShowFirstRunOnboarding(context: context) {
                 firstRunHosts = store.discoverOnboardingHosts()
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            store.flushPendingWrite(context: context)
         }
         .onAppear {
             if selectedProfile == nil {

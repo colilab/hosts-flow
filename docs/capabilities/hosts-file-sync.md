@@ -185,39 +185,53 @@ When a write of /etc/hosts fails, Host Flow SHALL show an alert titled "Failed t
 - **WHEN** Host Flow attempts a write
 - **THEN** the alert message is the Italian text "Impossibile leggere /etc/hosts."
 
-### Requirement: Write when the main window opens
+### Requirement: Write at launch
 
-When the main window opens, as it does at launch, Host Flow SHALL rewrite the block from the stored profiles when the system component is installed, so that /etc/hosts matches the profiles even if it changed while Host Flow was not running. When the component is missing this write MUST be skipped without showing the install prompt.
+Once per launch, Host Flow SHALL rewrite the block from the stored profiles when the system component is installed, whether the main window is open or not, so that /etc/hosts matches the profiles even if it changed while Host Flow was not running. Reopening the main window MUST NOT write /etc/hosts. When the component is missing this write MUST be skipped without showing the install prompt.
 
 #### Scenario: Launch with component installed
 
 - **GIVEN** the system component is installed
 - **AND** the block in /etc/hosts was edited by hand while Host Flow was not running
-- **WHEN** Host Flow launches and its main window opens
+- **WHEN** Host Flow launches
 - **THEN** the block is rewritten from the stored profiles
 
 #### Scenario: Launch without component
 
 - **GIVEN** the system component is not installed
-- **WHEN** Host Flow launches and its main window opens
+- **WHEN** Host Flow launches
 - **THEN** /etc/hosts is not written
 - **AND** no install prompt appears
 
+#### Scenario: Window reopened
+
+- **GIVEN** Host Flow is running with the main window closed
+- **AND** the block in /etc/hosts was edited by hand after launch
+- **WHEN** the user reopens the main window
+- **THEN** /etc/hosts is not written and the block stays as edited by hand
+
 ### Requirement: Pending write at quit
 
-When Host Flow quits with the main window open and a write still scheduled, it SHALL start that write at once instead of dropping it. Host Flow does not wait for that write to finish before exiting, so the change may reach /etc/hosts only at the next opening of the main window.
+When Host Flow quits with a write scheduled or in progress, with the main window open or closed, it SHALL start the scheduled write at once and SHALL wait for it and for any write in progress to end before the process exits, at most for the response time limit of the system component. When the component is missing or the write fails, Host Flow MUST exit without showing the install prompt or the write-error alert.
 
 #### Scenario: Quit right after a change
 
-- **GIVEN** the system component is installed and the main window is open
+- **GIVEN** the system component is installed and the main window is closed
+- **AND** the user activated a profile from the menu bar less than 500 ms ago
+- **WHEN** the user chooses Quit
+- **THEN** the profile's records are in /etc/hosts before the process exits
+
+#### Scenario: Quit without component
+
+- **GIVEN** the system component is not installed
 - **AND** the user activated a profile less than 500 ms ago
 - **WHEN** the user quits Host Flow
-- **THEN** the write starts immediately
-- **AND** if the process exits before the write completes, the profile's records reach /etc/hosts the next time the main window opens
+- **THEN** Host Flow exits without showing the install prompt
+- **AND** /etc/hosts is not written
 
 ### Requirement: Default profile follows external edits
 
-While the main window is open, Host Flow SHALL watch /etc/hosts and, about 300 ms after the last change made by someone else, SHALL reconcile the records of the Default profile with the standard macOS system entries found outside the managed block: an entry missing from the Default profile is added, an entry commented or uncommented outside the block changes the record's enabled state, and a Default record whose entry no longer appears outside the block is removed. Custom lines added outside the block MUST NOT change any profile. Edits made inside the block MUST NOT be read back: the next write overwrites them. Watching SHALL continue when an editor saves /etc/hosts by replacing the file.
+While Host Flow runs, with the main window open or closed, it SHALL watch /etc/hosts and, about 300 ms after the last change, SHALL reconcile the records of the Default profile with the standard macOS system entries found outside the managed block: an entry missing from the Default profile is added, an entry commented or uncommented outside the block changes the record's enabled state, and a Default record whose entry no longer appears outside the block is removed. Custom lines added outside the block MUST NOT change any profile. Edits made inside the block MUST NOT be read back: the next write overwrites them. Watching SHALL continue when an editor saves /etc/hosts by replacing the file.
 
 #### Scenario: System entry commented by hand
 
@@ -247,20 +261,27 @@ While the main window is open, Host Flow SHALL watch /etc/hosts and, about 300 m
 - **WHEN** an editor saves /etc/hosts by replacing the file, with a system entry commented
 - **THEN** the matching record of the Default profile becomes disabled
 
-### Requirement: Own writes are not treated as external edits
+#### Scenario: Main window closed
 
-A change to /etc/hosts MUST NOT trigger the reconciliation of the Default profile while Host Flow is writing, nor when the file's modification time is within 2 seconds of Host Flow's last successful write, so that Host Flow does not react to its own writes.
+- **GIVEN** Host Flow is running with the main window closed
+- **WHEN** another program comments `255.255.255.255 broadcasthost` outside the block
+- **THEN** the matching record of the Default profile becomes disabled
+- **AND** it already is when the user reopens the main window
+
+### Requirement: Reconciliation right after an own write
+
+Host Flow SHALL reconcile the Default profile after every change to /etc/hosts, also when it lands during one of its own writes or right after it. The reconciliation that follows an own write MUST NOT change any profile, because an own write does not touch the system entries outside the managed block.
 
 #### Scenario: Own write
 
 - **WHEN** Host Flow writes /etc/hosts
-- **THEN** the Default profile is not reconciled because of that write
+- **THEN** no profile changes because of that write
 
 #### Scenario: External edit right after an own write
 
 - **GIVEN** Host Flow wrote /etc/hosts less than 2 seconds ago
 - **WHEN** another program comments a system entry outside the block
-- **THEN** the Default profile does not change until a later external edit of the file
+- **THEN** about 300 ms later the matching record of the Default profile becomes disabled
 
 ### Requirement: Clean /etc/hosts
 
@@ -304,6 +325,24 @@ Settings → Advanced SHALL offer "Clean /etc/hosts" with the description "Delet
 - **WHEN** the user opens Settings → Advanced
 - **THEN** "Deletes all Host Flow profiles and removes the managed block from /etc/hosts." appears under "Clean /etc/hosts"
 
+### Requirement: Write alerts with the main window closed
+
+When the alert "Failed to write /etc/hosts", the sheet "Install the system component" or the sheet "Update the system component" must appear and the main window is closed, Host Flow SHALL open the main window in front and show the alert or the sheet there, instead of waiting for the user to reopen it.
+
+#### Scenario: Write failed from the menu bar
+
+- **GIVEN** the main window is closed
+- **AND** /etc/hosts cannot be written
+- **WHEN** the user activates a profile from the menu bar
+- **THEN** the main window opens in front with the alert "Failed to write /etc/hosts"
+
+#### Scenario: Component missing from the menu bar
+
+- **GIVEN** the main window is closed
+- **AND** the system component is not installed
+- **WHEN** the user activates a profile from the menu bar
+- **THEN** the main window opens in front with the sheet "Install the system component"
+
 ## Flow
 
 ```mermaid
@@ -319,7 +358,8 @@ sequenceDiagram
     HF->>SC: content with the block replaced, or removed when no user profile is active
     SC->>H: write
     H-->>HF: file changed
-    Note over HF: own write, ignored
+    HF->>H: read system entries outside the block
+    Note over HF: own write, nothing to reconcile
     Other->>H: edit outside the block
     H-->>HF: file changed
     Note over HF: wait 300 ms

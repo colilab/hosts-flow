@@ -8,7 +8,6 @@ final class HostsFileWatcher {
     private let hostsPath = "/etc/hosts"
     private let queue = DispatchQueue(label: "com.colilab.hostflow.watcher", qos: .utility)
     private static let debounceNanos: UInt64 = 300_000_000
-    private static let mtimeToleranceSeconds: TimeInterval = 2.0
     private static let reopenBackoffsMs: [UInt64] = [50, 100, 200, 500, 1_000, 2_000]
 
     private var fd: Int32 = -1
@@ -112,22 +111,11 @@ final class HostsFileWatcher {
         }
     }
 
+    /// Reconciles after every change, Host Flow's own writes included: they never touch the
+    /// system entries outside the block, so the reconciliation that follows them changes nothing,
+    /// and an external edit landing during or right after one is never skipped.
     private func runSync() {
         guard let store = profileStore, let context = context else { return }
-        if store.isWritingHosts { return }
-        if let lastWrite = store.lastWriteAt, let mtime = fileModificationDate() {
-            if abs(mtime.timeIntervalSince(lastWrite)) <= Self.mtimeToleranceSeconds {
-                return
-            }
-        }
         store.syncDefaultFromFile(context: context)
-    }
-
-    private func fileModificationDate() -> Date? {
-        var st = stat()
-        guard stat(hostsPath, &st) == 0 else { return nil }
-        let sec = TimeInterval(st.st_mtimespec.tv_sec)
-        let nsec = TimeInterval(st.st_mtimespec.tv_nsec) / 1_000_000_000
-        return Date(timeIntervalSince1970: sec + nsec)
     }
 }

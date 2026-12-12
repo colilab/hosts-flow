@@ -35,6 +35,7 @@
 		542843400A13634AD3054B15 /* AddRecordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E86FDF092AA4237434BEAA5 /* AddRecordSheet.swift */; };
 		5CC8C2870EA52F9ED09C083D /* ImportProfileSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D4894663B8CD795B5DA58E /* ImportProfileSheet.swift */; };
 		674A79F2D058AEC2057CF285 /* ImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5620F9A1DF6355A96BDDB297 /* ImportService.swift */; };
+		6A2244C196099824F5AE962F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5018E2130E56C04360149DE5 /* AppDelegate.swift */; };
 		6A519A0230D216098C10C664 /* UpdaterStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953905F7BEA520558A5E8A5A /* UpdaterStore.swift */; };
 		6FE2F5B9BEBD63EFCC37DCF9 /* ExportPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A696F63124AE359F61D459B5 /* ExportPayload.swift */; };
 		76BB116AF930850E2F755BAF /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E5B5E3474B29CC93A32D51FE /* Sparkle */; };
@@ -100,6 +101,7 @@
 		3A4CA3366C69090D8D8AEEFE /* HostsFileParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostsFileParser.swift; sourceTree = "<group>"; };
 		3E2887A99F81C5AB4E240071 /* HostRecordTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostRecordTransfer.swift; sourceTree = "<group>"; };
 		4C9651F263872E4319C64419 /* ProfileDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDetailView.swift; sourceTree = "<group>"; };
+		5018E2130E56C04360149DE5 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		5083B8D2B24CA7898374D099 /* SystemHostEntries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemHostEntries.swift; sourceTree = "<group>"; };
 		5620F9A1DF6355A96BDDB297 /* ImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportService.swift; sourceTree = "<group>"; };
 		582467A695F148839CA607DC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
@@ -308,6 +310,7 @@
 		FF48CD5E9BF5730166978BE0 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				5018E2130E56C04360149DE5 /* AppDelegate.swift */,
 				18C29C2D40583440968D3491 /* ContentView.swift */,
 				962A106CD4B2C27A4DF88FFF /* HostFlowApp.swift */,
 			);
@@ -457,6 +460,7 @@
 			files = (
 				04DAB0853BE631F88B6A08CC /* AddProfileSheet.swift in Sources */,
 				542843400A13634AD3054B15 /* AddRecordSheet.swift in Sources */,
+				6A2244C196099824F5AE962F /* AppDelegate.swift in Sources */,
 				479B6063135C464B7D203590 /* AppSettings.swift in Sources */,
 				4A4B0CF49722A65BCAD95537 /* Bundle+AppInfo.swift in Sources */,
 				011531F94A0E8FF1C43452FB /* ContentView.swift in Sources */,

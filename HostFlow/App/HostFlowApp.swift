@@ -4,6 +4,8 @@ import SwiftData
 @main
 struct HostFlowApp: App {
 
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     private let container: ModelContainer
     private let backupService: ProfileBackupService
 
@@ -26,6 +28,9 @@ struct HostFlowApp: App {
         self.container = container
         self.backupService = backupService
         _profileStore = State(initialValue: store)
+
+        // The launch write, the watcher and the quit flush live as long as the app, not the window.
+        appDelegate.configure(store: store, container: container)
     }
 
     /// A store file of Host Flow's own: SwiftData's default `default.store` in Application Support
@@ -52,6 +57,12 @@ struct HostFlowApp: App {
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 860, height: 560)
+        .commands {
+            // The app menu is hidden (LSUIElement), but its key equivalents still work.
+            CommandGroup(replacing: .appSettings) {
+                SettingsCommand()
+            }
+        }
 
         MenuBarExtra {
             MenuBarView()
@@ -78,5 +89,20 @@ struct HostFlowApp: App {
                 .environment(\.locale, appSettings.resolvedLocale)
                 .preferredColorScheme(appSettings.preferredColorScheme)
         }
+    }
+}
+
+/// ⌘, from any Host Flow window: the default Settings command does not open the window for an
+/// accessory app, so the app is activated first.
+private struct SettingsCommand: View {
+
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("menubar.item.settings") {
+            NSApp.activate(ignoringOtherApps: true)
+            openSettings()
+        }
+        .keyboardShortcut(",", modifiers: .command)
     }
 }
