@@ -35,7 +35,7 @@ struct HelperSettingsSection: View {
                     .foregroundStyle(.red)
             }
         }
-        .task { settings.helperInstaller.refreshStatusVerified() }
+        .task { await settings.helperInstaller.refreshStatusVerified() }
         .confirmationDialog(
             "helper.uninstall.confirm.title",
             isPresented: $showUninstallConfirm,
@@ -66,7 +66,7 @@ struct HelperSettingsSection: View {
         Task {
             defer { isWorking = false }
             do {
-                try settings.helperInstaller.install()
+                try await settings.helperInstaller.install()
             } catch {
                 errorMessage = (error as NSError).localizedDescription
             }
@@ -79,7 +79,7 @@ struct HelperSettingsSection: View {
         Task {
             defer { isWorking = false }
             do {
-                try settings.helperInstaller.uninstall()
+                try await settings.helperInstaller.uninstall()
             } catch {
                 errorMessage = (error as NSError).localizedDescription
             }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HelperOnboardingSheet: View {
     let installer: HelperInstaller
+    let prompt: HelperPrompt
     let onDismiss: (Bool) -> Void
 
     @State private var isInstalling = false
@@ -13,31 +14,35 @@ struct HelperOnboardingSheet: View {
                 Image(systemName: "lock.shield")
                     .font(.largeTitle)
                     .foregroundStyle(.tint)
-                Text("onboarding.helper.title")
+                Text(title)
                     .font(.title3)
                     .fontWeight(.semibold)
             }
 
-            Text("onboarding.helper.description")
+            Text(description)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             if let errorMessage {
                 Text(errorMessage)
                     .font(.caption)
                     .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
 
             HStack {
                 Spacer()
+                if isInstalling { ProgressView().controlSize(.small) }
+
                 Button("common.button.cancel") {
                     onDismiss(false)
                 }
                 .keyboardShortcut(.cancelAction)
                 .disabled(isInstalling)
 
-                Button("common.button.install") {
+                Button(actionTitle) {
                     runInstall()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -46,7 +51,29 @@ struct HelperOnboardingSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 480, height: 220)
+        .frame(width: 480)
+        .frame(minHeight: 220)
+    }
+
+    private var title: LocalizedStringKey {
+        switch prompt {
+        case .install: "onboarding.helper.title"
+        case .update: "onboarding.helper.update.title"
+        }
+    }
+
+    private var description: LocalizedStringKey {
+        switch prompt {
+        case .install: "onboarding.helper.description"
+        case .update: "onboarding.helper.update.description"
+        }
+    }
+
+    private var actionTitle: LocalizedStringKey {
+        switch prompt {
+        case .install: "common.button.install"
+        case .update: "common.button.update"
+        }
     }
 
     private func runInstall() {
@@ -55,7 +82,7 @@ struct HelperOnboardingSheet: View {
         Task {
             defer { isInstalling = false }
             do {
-                try installer.install()
+                try await installer.install()
                 onDismiss(true)
             } catch {
                 errorMessage = (error as NSError).localizedDescription

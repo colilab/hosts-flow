@@ -28,9 +28,9 @@ struct ContentView: View {
                     firstRunHosts = nil
                 }
             }
-            .sheet(isPresented: $store.helperMissing) {
-                HelperOnboardingSheet(installer: settings.helperInstaller) { installed in
-                    store.helperMissing = false
+            .sheet(item: $store.helperPrompt) { prompt in
+                HelperOnboardingSheet(installer: settings.helperInstaller, prompt: prompt) { installed in
+                    store.helperPrompt = nil
                     if installed {
                         store.writeHosts(context: context)
                     }

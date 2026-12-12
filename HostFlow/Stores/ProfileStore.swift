@@ -2,13 +2,31 @@ import Foundation
 import SwiftData
 import Observation
 
+/// The sheet that asks to install the helper before Host Flow can write /etc/hosts.
+enum HelperPrompt: Identifiable {
+    /// The helper's files are missing or its service is not registered.
+    case install
+    /// The installed helper differs from the bundled one and refuses this app.
+    case update
+
+    var id: Self { self }
+}
+
 @Observable
 final class ProfileStore {
 
     private(set) var isWritingHosts = false
     private(set) var lastWriteAt: Date?
     var lastWriteError: String?
-    var helperMissing = false
+    var helperPrompt: HelperPrompt? {
+        didSet { if helperPrompt == nil { writeFailedOnHelper = false } }
+    }
+    /// A write failed on the helper connection and its diagnosis raised `helperPrompt`, which is
+    /// still pending: the failure has no `lastWriteError`, yet it is a failed write all the same.
+    private(set) var writeFailedOnHelper = false
+
+    /// Whether the last write of /etc/hosts failed and the failure was not dismissed yet.
+    var hasWriteFailure: Bool { lastWriteError != nil || writeFailedOnHelper }
 
     @ObservationIgnored
     private var writeDebouncer: Task<Void, Never>?
@@ -217,16 +235,36 @@ final class ProfileStore {
     /// Writes the block, removing the pending adopted records too, and clears them once the write succeeds.
     private func startWrite(profiles: [Profile]) {
         let adopted = pendingOnboardingRemoval
+        performWrite { [weak self] in
+            try await HostsFileManager.shared.write(profiles: profiles, removingAdopted: adopted)
+            if !adopted.isEmpty {
+                self?.pendingOnboardingRemoval = []
+            }
+        }
+    }
+
+    /// Runs a write of /etc/hosts, keeping `isWritingHosts` on until it and any diagnosis end.
+    /// A connection the helper refuses or drops is diagnosed: a missing registration or an
+    /// outdated helper raises the matching sheet, anything else the write-error alert.
+    private func performWrite(_ write: @escaping @MainActor () async throws -> Void) {
         isWritingHosts = true
         lastWriteError = nil
+        writeFailedOnHelper = false
         Task { @MainActor [weak self] in
             defer { self?.isWritingHosts = false }
             do {
-                try await HostsFileManager.shared.write(profiles: profiles, removingAdopted: adopted)
-                if !adopted.isEmpty {
-                    self?.pendingOnboardingRemoval = []
-                }
+                try await write()
                 self?.lastWriteAt = Date()
+            } catch HostFlowClientError.connectionFailed {
+                switch await HelperInstaller.shared.diagnose() {
+                case .notRegistered:
+                    self?.helperPrompt = .install
+                    self?.writeFailedOnHelper = true
+                case .outdated:
+                    self?.helperPrompt = .update
+                    self?.writeFailedOnHelper = true
+                case .refused: self?.lastWriteError = HostFlowClientError.refused.localizedDescription
+                }
             } catch {
                 self?.lastWriteError = error.localizedDescription
             }
@@ -351,20 +389,12 @@ final class ProfileStore {
 
         HelperInstaller.shared.refreshStatus()
         if !HelperInstaller.shared.isInstalled {
-            helperMissing = true
+            helperPrompt = .install
             return
         }
 
-        isWritingHosts = true
-        lastWriteError = nil
-        Task { @MainActor [weak self] in
-            defer { self?.isWritingHosts = false }
-            do {
-                try await HostsFileManager.shared.removeManagedBlock()
-                self?.lastWriteAt = Date()
-            } catch {
-                self?.lastWriteError = error.localizedDescription
-            }
+        performWrite {
+            try await HostsFileManager.shared.removeManagedBlock()
         }
     }
 
@@ -379,7 +409,7 @@ final class ProfileStore {
     private func writeHostsImmediate(context: ModelContext) {
         HelperInstaller.shared.refreshStatus()
         if !HelperInstaller.shared.isInstalled {
-            helperMissing = true
+            helperPrompt = .install
             return
         }
         let descriptor = FetchDescriptor<Profile>()

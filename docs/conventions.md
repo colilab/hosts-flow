@@ -21,7 +21,7 @@
 
 - **After changing a `Profile` or a `HostRecord` that can reach `/etc/hosts` (a profile's name included, since it heads its section of the managed block), call `store.scheduleWrite(context:)` or go through a `ProfileStore` method that already does (`reorder`, `deleteProfile`, `moveRecords`, `toggleProfile`)** — only `ProfileStore` rewrites `/etc/hosts`, so a change without it never reaches the file.
 - **A failed `/etc/hosts` write is caught by `ProfileStore` into `lastWriteError`, which `ContentView` shows in a native alert; never swallow it with `try?` or a log line** — a silent failure leaves `/etc/hosts` out of sync without the user knowing.
-- **On the write path check the helper with `HelperInstaller.refreshStatus()` (a file check); `refreshStatusVerified()` spawns `launchctl print` and belongs only to Settings and to the end of an install** — the write path runs on the main actor after every change, and waiting on a subprocess there blocks the UI.
+- **Before a write check the helper with `HelperInstaller.refreshStatus()` (a file check); `refreshStatusVerified()` spawns `launchctl print` and belongs only to Settings, to the end of an install and to the diagnosis of a write that already failed** — the write path runs after every change, and a subprocess there delays every write.
 
 ## Privileged helper
 
@@ -34,6 +34,8 @@
 - **The helper's public key lives only in `HostFlow/Helper/AuthorizedKeys.swift`** — compiled into the root-owned daemon it cannot be swapped without root, unlike a key read from a file or a resource.
 - **The `#if DEBUG` bypass in `CallerVerification.verify()` stays DEBUG-only, and only Release builds made by `Scripts/build-release.sh` are distributed** — a Debug helper accepts any caller, so any process could rewrite `/etc/hosts` as root.
 - **A change under `HostFlow/Helper/` or `HostFlow/Shared/` keeps working with the helper already installed, or its release tells users to reinstall the helper from Settings** — an app update never replaces the installed daemon (only Install in Settings or the helper onboarding sheet does), so the new app keeps talking to the old helper.
+- **Await every subprocess (`osascript`, `launchctl`) through `Process.terminationHandler` and a continuation, never `waitUntilExit()` from UI code** — with the Xcode 27 SDK `View` is `@MainActor`, so a `Task {}` started in a view runs on the main actor and `waitUntilExit()` there freezes the app for as long as the administrator dialog is open.
+- **Pass the privileged script to `osascript` as an `on run argv` argument, and do not rely on `with prompt`** — an argument is data, not AppleScript source, so it needs no escaping; macOS 27 ignores `with prompt` and always shows its own text.
 - **Keep the app unsandboxed (`com.apple.security.app-sandbox: false` in `HostFlow/project.yml`)** — the helper install runs `osascript` with administrator privileges, which the sandbox blocks.
 
 ## XPC

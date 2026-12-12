@@ -259,6 +259,54 @@
         }
       }
     },
+    "common.button.update" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna…"
+          }
+        }
+      }
+    },
+    "error.client.refused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system component refused the request from Host Flow. Reinstall it from Settings."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il componente di sistema ha rifiutato la richiesta di Host Flow. Reinstallalo da Impostazioni."
+          }
+        }
+      }
+    },
+    "error.client.timeout" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The system component did not respond within 10 seconds."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il componente di sistema non ha risposto entro 10 secondi."
+          }
+        }
+      }
+    },
     "error.helper.manifest_invalid" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -517,23 +565,6 @@
     "example.local" : {
 
     },
-    "helper.install.prompt" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Host Flow needs administrator privileges to install the helper."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Host Flow richiede privilegi di amministratore per installare l'helper."
-          }
-        }
-      }
-    },
     "helper.status.error" : {
       "localizations" : {
         "en" : {
@@ -628,23 +659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disinstallare il componente di sistema?"
-          }
-        }
-      }
-    },
-    "helper.uninstall.prompt" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Host Flow needs administrator privileges to remove the helper."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Host Flow richiede privilegi di amministratore per rimuovere l'helper."
           }
         }
       }
@@ -1271,6 +1285,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installa il componente di sistema"
+          }
+        }
+      }
+    },
+    "onboarding.helper.update.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The installed system component belongs to a different version of Host Flow and refuses its requests. Updating it requires the administrator password."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il componente di sistema installato appartiene a un'altra versione di Host Flow e rifiuta le sue richieste. Per aggiornarlo serve la password di amministratore."
+          }
+        }
+      }
+    },
+    "onboarding.helper.update.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update the system component"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna il componente di sistema"
           }
         }
       }

@@ -15,13 +15,13 @@ struct MenuBarLabel: View {
     }
 
     private var iconColor: Color {
-        if store.lastWriteError != nil { return .red }
+        if store.hasWriteFailure { return .red }
         if activeProfiles.isEmpty { return .secondary }
         return Color(nsColor: .controlAccentColor)
     }
 
     private var tooltip: String {
-        if store.lastWriteError != nil {
+        if store.hasWriteFailure {
             return String(localized: "menubar.tooltip.error")
         }
         return String.localizedStringWithFormat(

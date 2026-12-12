@@ -1,5 +1,33 @@
 # Changelog
 
+## [2026-12-12] — System component: diagnosed failures, timeout, responsive install
+
+**Type:** bugfix
+
+### Changes
+- **Failed writes are diagnosed.** When the connection to the system component is refused or interrupted, the write at launch included, Host Flow checks in the background whether the service is registered and whether the installed component matches the bundled one. A missing registration shows the "Install the system component" sheet (it used to show a generic alert), an installed component from another version shows the new "Update the system component" sheet (Update… replaces it, then writes), and a refusal by the app's own component shows "The system component refused the request from Host Flow. Reinstall it from Settings." After an app update with a new authorization key, the user is now guided to update the component instead of every write failing.
+- **10-second XPC timeout.** A request the component never answers fails with "The system component did not respond within 10 seconds." and the write spinner stops (it used to spin forever).
+- **Install, update and uninstall no longer freeze the app.** The administrator dialog is awaited off the main thread, so spinners and disabled buttons show in the sheet and in Settings. The Settings status check is asynchronous too.
+- **A component missing from the app bundle sets the status to Error**, with its message, without showing the administrator dialog.
+- **The privileged script reaches `osascript` as an argument** rather than as escaped AppleScript source. The custom administrator prompt was removed together with its two string keys, because macOS 27 ignores `with prompt` and always shows its own text.
+- **The menu bar icon turns red** when a failed write raised the install or update sheet, so the failure shows even with the main window closed.
+- **The component sheet grows with its content**, so the description is no longer cut off when an error is shown.
+- Left open (code review): after a timeout the component may still complete the late request and overwrite a newer write. Closing this needs a sequence number in the component or serialized writes.
+
+### Files modified
+- `HostFlow/Helpers/HostsXPCClient.swift` — 10 s reply timeout, XPC connection errors mapped to `connectionFailed`, new `refused` and `timedOut` errors from the catalog
+- `HostFlow/Helpers/HelperInstaller.swift` — async install, uninstall and verified status with processes awaited through `terminationHandler`; bundle checks inside the error handling; script passed through `on run argv`; new `diagnose()`
+- `HostFlow/Stores/ProfileStore.swift` — `helperPrompt` (install / update) replaces `helperMissing`; every write goes through `performWrite`, which diagnoses connection failures; `hasWriteFailure` for the menu bar
+- `HostFlow/Views/Onboarding/HelperOnboardingSheet.swift` — install and update variants, spinner, height that fits the content
+- `HostFlow/App/ContentView.swift` — sheet bound to `helperPrompt`
+- `HostFlow/Views/Settings/HelperSettingsSection.swift` — async install, uninstall and status check
+- `HostFlow/Views/MenuBar/MenuBarView.swift` — icon colour and tooltip read `hasWriteFailure`
+- `HostFlow/Resources/Localizable.xcstrings` — update sheet, Update… button, refusal and timeout messages (en, it); prompt keys removed
+- `docs/capabilities/privileged-helper.md` — diagnosis and response-time requirements; install prompt, install/update sheet, installation, app update and Settings requirements rewritten
+- `docs/capabilities/menu-bar.md` — icon colour covers failures that raised the component sheet
+- `docs/architecture.md` — write path, helper status, install mechanism, key rotation, local Release builds
+- `docs/conventions.md` — subprocesses awaited through `terminationHandler`, `osascript` arguments, where `refreshStatusVerified()` may run
+
 ## [2026-12-12] — First-run onboarding without losing records
 
 **Type:** bugfix

@@ -74,9 +74,9 @@ From the code to the behaviour:
 | `UpdaterStore` | [app-updates](capabilities/app-updates.md) |
 | `AppDataLocation`, `ProfileBackupService`, bootstrap in `HostFlowApp.init` | [profile-persistence](capabilities/profile-persistence.md) |
 
-The stores are three, not one per feature. `ProfileStore` holds the write state (`isWritingHosts`, `lastWriteAt`, `lastWriteError`, `helperMissing`) and the multi-step profile operations; simple edits (toggling a record, adding or editing a record, toggling a profile from a row or the menu bar) are done by the views themselves on the SwiftData context, which then call `ProfileStore.scheduleWrite`. `AppSettings` holds appearance, language, launch at login and exposes the `HelperInstaller` singleton's status. `UpdaterStore` wraps Sparkle's `SPUStandardUpdaterController` so that views never import Sparkle.
+The stores are three, not one per feature. `ProfileStore` holds the write state (`isWritingHosts`, `lastWriteAt`, `lastWriteError`, `helperPrompt` and `writeFailedOnHelper`, which the menu bar reads through `hasWriteFailure` so that a write the diagnosis turned into a sheet still shows as failed) and the multi-step profile operations; simple edits (toggling a record, adding or editing a record, toggling a profile from a row or the menu bar) are done by the views themselves on the SwiftData context, which then call `ProfileStore.scheduleWrite`. `AppSettings` holds appearance, language, launch at login and exposes the `HelperInstaller` singleton's status. `UpdaterStore` wraps Sparkle's `SPUStandardUpdaterController` so that views never import Sparkle.
 
-Localization uses String Catalogs: `Localizable.xcstrings` (source language `en`, plus `it`) and `InfoPlist.xcstrings` for the bundle display name and copyright. The in-app language choice is applied by setting `\.locale` on each scene, which reaches the keys resolved by SwiftUI views; strings built with `String(localized:)` in stores and helpers (seeded Default name, duplicate and import name suffixes, installer prompts and errors) follow the system language instead. Some error messages are plain literals outside the catalog: `HostsFileError` (Italian), `HostFlowClientError` and the daemon's `HelperError` (English, still worded as "CDHash manifest").
+Localization uses String Catalogs: `Localizable.xcstrings` (source language `en`, plus `it`) and `InfoPlist.xcstrings` for the bundle display name and copyright. The in-app language choice is applied by setting `\.locale` on each scene, which reaches the keys resolved by SwiftUI views; strings built with `String(localized:)` in stores and helpers (seeded Default name, duplicate and import name suffixes, installer and XPC client errors) follow the system language instead. Some error messages are plain literals outside the catalog: `HostsFileError` (Italian), the `connectionFailed` and `helperNotInstalled` cases of `HostFlowClientError` and the daemon's `HelperError` (English, still worded as "CDHash manifest").
 
 ## Runtime
 
@@ -100,7 +100,7 @@ sequenceDiagram
     Note over S: debounce 500 ms<br/>(a new change restarts it)
     S->>S: file check of the helper
     alt helper files missing
-        S-->>V: helperMissing = true (install sheet, write retried after install)
+        S-->>V: helperPrompt = .install (install sheet, write retried after install)
     else installed
         S->>M: write(profiles)
         M->>M: read /etc/hosts, rebuild managed block, splice
@@ -108,24 +108,28 @@ sequenceDiagram
         C->>H: writeHosts(content:reply:)
         H->>H: backup, tmp file, chmod/chown, replace
         H-->>C: reply(nil or error)
-        C-->>S: lastWriteAt or lastWriteError
+        C-->>S: lastWriteAt, lastWriteError or connectionFailed
+        opt connectionFailed
+            S->>S: HelperInstaller.diagnose()
+            S-->>V: helperPrompt = .install / .update, or lastWriteError (refused)
+        end
     end
 ```
 
 - `scheduleWrite` cancels and restarts a 500 ms debounce task; `writeHosts` (Retry in the alert, after a helper install) cancels it and writes immediately; `flushPendingWrite` writes only if a debounce is pending.
 - `HostsFileManager.write` reads `/etc/hosts` from the app process (the file is world-readable), builds the block from the active, non-read-only profiles sorted by `order` (no block at all when none is active), puts it in place of the existing block, appends it, or removes the existing block, and sends the whole file. The helper receives the complete content, so an external edit made between the app's read and the helper's write is overwritten.
 - `replaceBlock` locates the markers with exact line matches and trusts them only as a valid pair: exactly one start and one end line, start first. Any other layout (reversed, orphaned, repeated) has every marker line dropped, every non-comment line that follows a `# --- <name> ---` header commented out up to the next blank or marker line, and the new block appended: the lines of a broken block stay in the file, but its records no longer resolve. `removeManagedBlock` and the first-run removal go through the same function, and the first-run removal never touches the lines from the first to the last marker, valid block or not. Only `parse`, used by `read()`, throws `malformedBlock`, with the same rule: any layout other than no marker or one valid pair is malformed.
-- `HostsXPCClient` keeps one `NSXPCConnection` to the Mach service with the `.privileged` option, created lazily on a serial queue and dropped by both the invalidation and interruption handlers, so the next call reconnects. The call is bridged with a checked continuation guarded by a resume-once lock, because both the proxy error handler and the reply block can fire. There is no timeout: a helper that never replies leaves `isWritingHosts` true.
-- A caller rejected by the helper sees only a generic XPC connection error: the reasons (`unauthorizedCaller`, `manifestMissing`, `manifestInvalid`) are logged by the daemon and never reach the app.
+- `HostsXPCClient` keeps one `NSXPCConnection` to the Mach service with the `.privileged` option, created lazily on a serial queue and dropped by both the invalidation and interruption handlers, so the next call reconnects. The call is bridged with a checked continuation guarded by a resume-once lock, because the proxy error handler, the reply block and a 10 s timeout task can all fire; the timeout throws `HostFlowClientError.timedOut` and invalidates the connection. The XPC errors `NSXPCConnectionInvalid` and `NSXPCConnectionInterrupted` are turned into `HostFlowClientError.connectionFailed`; errors the helper replies with pass through.
+- A caller rejected by the helper sees only a connection error: the reasons (`unauthorizedCaller`, `manifestMissing`, `manifestInvalid`) are logged by the daemon and never reach the app. `ProfileStore.performWrite`, which runs every write including `resetManagedBlock`'s removal, answers `connectionFailed` with `HelperInstaller.diagnose()`: not registered raises the install sheet, an installed binary that differs from the bundled one (`FileManager.contentsEqual`) the update sheet, anything else the refusal message. The comparison runs only after a failure, because the helper binary differs at nearly every build and comparing up front would ask for the administrator password after every app update. `isWritingHosts` stays true until the diagnosis ends.
 - The block format, which profiles appear and how errors are shown are described in [hosts-file-sync](capabilities/hosts-file-sync.md).
 
 The inline rename schedules a write only when the renamed profile is active, since its name heads its section of the block. `applyImport` schedules one only in Replace mode and only when it deleted an active user profile; Merge adds inactive profiles and leaves the block alone.
 
-`resetManagedBlock` ("Clean /etc/hosts" in Settings, which strips the block) bypasses the debounce and calls `HostsFileManager` directly. The first-run apply stores the adopted records in `UserDefaults` as a pending removal and goes through `writeHosts`; every write (`writeHostsImmediate`, `applyOnLaunch`) passes the pending records to `HostsFileManager.write(profiles:removingAdopted:)`, whose static `removingAdopted(from:adopted:)` drops from the lines outside a valid block only the hostnames matching an adopted IP, hostname and enabled state, and the pending removal is cleared once a write succeeds; `resetManagedBlock` clears it too. This removal is the only path that changes lines outside the managed block, apart from the stray marker lines any write drops.
+`resetManagedBlock` ("Clean /etc/hosts" in Settings, which strips the block) bypasses the debounce and calls `HostsFileManager.removeManagedBlock` through `performWrite`. The first-run apply stores the adopted records in `UserDefaults` as a pending removal and goes through `writeHosts`; every write (`writeHostsImmediate`, `applyOnLaunch`) passes the pending records to `HostsFileManager.write(profiles:removingAdopted:)`, whose static `removingAdopted(from:adopted:)` drops from the lines outside a valid block only the hostnames matching an adopted IP, hostname and enabled state, and the pending removal is cleared once a write succeeds; `resetManagedBlock` clears it too. This removal is the only path that changes lines outside the managed block, apart from the stray marker lines any write drops.
 
 ### Helper status
 
-`HelperInstaller` has two tiers. `refreshStatus()` only checks that the installed binary and plist exist; it runs on the write hot path and spawns nothing. `refreshStatusVerified()` also runs `launchctl print system/com.colilab.hostflow.helper` and is used by the Settings helper section and after an install. A "ghost" state (files present, service not registered) passes the first check and surfaces as a connection error on write.
+`HelperInstaller` has two tiers. `refreshStatus()` only checks that the installed binary and plist exist; it runs on the write hot path and spawns nothing. `refreshStatusVerified()` is `async`: it also awaits `launchctl print system/com.colilab.hostflow.helper` and is used by the Settings helper section, after an install and by `diagnose()`. A "ghost" state (files present, service not registered) passes the first check and surfaces as a connection error on write, which the diagnosis turns into the install sheet. Install, uninstall and the verified check await their processes through `terminationHandler`, so the main actor is never blocked while the administrator dialog is open.
 
 ### Watching `/etc/hosts`
 
@@ -166,7 +170,7 @@ Files outside the app:
 
 A launchd daemon with label and Mach service `com.colilab.hostflow.helper`, `UserName` root, `RunAtLoad` and `KeepAlive` false: launchd starts it on the first lookup of the Mach service and it then stays in its run loop. It exposes one `@objc` protocol over `NSXPCListener`; each accepted connection gets a new `HelperService`.
 
-**Install and uninstall.** `HelperInstaller` runs a shell script through `osascript -e 'do shell script "…" with administrator privileges'`, which shows the system administrator prompt. Install boots the service out by label (`system/<label>`, which also clears a registration whose plist no longer matches the file on disk), waits up to 3 s for launchd to drop it so the running binary is not overwritten, copies binary and plist from the app bundle with root ownership and modes, bootstraps the plist and checks the registration with `launchctl print`, failing the script when it is missing. Uninstall boots out by label and removes the two files. `SMJobBless` is not used because it requires a Team ID in the helper's `SMAuthorizedClients`; `SMAppService.daemon` is not used because it expects app and daemon signed by the same Team ID and is not reliable with ad-hoc signatures. The installed helper is a copy: an app update (Sparkle or cask) does not replace it, only a new install from the app does.
+**Install and uninstall.** `HelperInstaller` runs a shell script through `osascript -e 'on run argv' -e 'do shell script (item 1 of argv) with administrator privileges' -e 'end run' <script>`, which shows the system administrator prompt; the script reaches AppleScript as an argument, not as source, so it needs no escaping. The dialog shows macOS's own text: macOS 27 ignores `with prompt`. Install boots the service out by label (`system/<label>`, which also clears a registration whose plist no longer matches the file on disk), waits up to 3 s for launchd to drop it so the running binary is not overwritten, copies binary and plist from the app bundle with root ownership and modes, bootstraps the plist and checks the registration with `launchctl print`, failing the script when it is missing. Uninstall boots out by label and removes the two files. `SMJobBless` is not used because it requires a Team ID in the helper's `SMAuthorizedClients`; `SMAppService.daemon` is not used because it expects app and daemon signed by the same Team ID and is not reliable with ad-hoc signatures. The installed helper is a copy: an app update (Sparkle or cask) does not replace it, only a new install from the app does, from Settings, the install sheet or the update sheet the diagnosis raises when the installed helper refuses the updated app.
 
 **Caller verification.** In Release builds `HelperListenerDelegate` accepts a connection only if `CallerVerification.verify()` passes:
 
@@ -233,7 +237,7 @@ The GitHub repository needs the `TAP_REPO_TOKEN` secret for the cask job.
 
 ### Key rotation
 
-- **Helper manifest key.** A new key means a new `publicKeyHex` and a release signed with the new private key. Installed daemons still embed the old key, so they reject the new app with `manifestInvalid` until the user reinstalls the system component from Settings (Uninstall, then Install). Old daemons keep accepting manifests signed with the old key.
+- **Helper manifest key.** A new key means a new `publicKeyHex` and a release signed with the new private key. Installed daemons still embed the old key, so they reject the new app with `manifestInvalid`; the first failed write diagnoses the refusal and raises the update sheet, and the user can also reinstall the system component from Settings (Uninstall, then Install). Old daemons keep accepting manifests signed with the old key.
 - **Sparkle key.** Breaking: see the Sparkle integration above.
 
 ### Observability
@@ -256,4 +260,6 @@ cat "$APP/Contents/Resources/binary-hash-manifest.json"
 ls "$APP/Contents/Library/LaunchDaemons/"
 ```
 
-Every hash printed by `macho-region-hash.py` has to appear in the manifest, and `LaunchDaemons/` has to contain both the helper binary and its plist. Audit the cask from a local checkout of the tap with `brew audit --cask --no-signing colilab/tap/hostflow`; `--no-signing` is needed because the audit otherwise runs a Gatekeeper assessment that ad-hoc signatures fail.
+Every hash printed by `macho-region-hash.py` has to appear in the manifest, and `LaunchDaemons/` has to contain both the helper binary and its plist. A plain local Release build (`xcodebuild … -configuration Release CODE_SIGN_IDENTITY=-`) quits at launch with "Library missing": with the hardened runtime, library validation refuses the Sparkle framework under an ad-hoc signature. Add `ENABLE_HARDENED_RUNTIME=NO` to run one locally, for example to try a Release helper, which rejects that build because it carries no signed manifest.
+
+Audit the cask from a local checkout of the tap with `brew audit --cask --no-signing colilab/tap/hostflow`; `--no-signing` is needed because the audit otherwise runs a Gatekeeper assessment that ad-hoc signatures fail.

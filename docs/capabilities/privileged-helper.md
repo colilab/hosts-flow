@@ -8,7 +8,7 @@ A system component installed with administrator approval performs every write to
 
 ### Requirement: Install prompt when a write finds no component
 
-The system component is made of two files, `/Library/PrivilegedHelperTools/com.colilab.hostflow.helper` and `/Library/LaunchDaemons/com.colilab.hostflow.helper.plist`. Whenever Host Flow is about to write /etc/hosts (after a change, on Retry in the write-error alert, on "Clean /etc/hosts", when the first-run wizard is applied) and either file is missing, it SHALL write nothing and show in the main window the sheet "Install the system component", which explains that the administrator password is needed once, with the buttons Cancel and Install…. Cancel SHALL close the sheet and leave /etc/hosts as it is; the change stays in Host Flow and the next write attempt shows the sheet again. The write performed at launch SHALL NOT show the sheet: without the component it is skipped silently. Only the presence of the two files is checked before a write, so the sheet SHALL NOT appear when the files exist but the service is not registered with the system.
+The system component is made of two files, `/Library/PrivilegedHelperTools/com.colilab.hostflow.helper` and `/Library/LaunchDaemons/com.colilab.hostflow.helper.plist`. Whenever Host Flow is about to write /etc/hosts (after a change, on Retry in the write-error alert, on "Clean /etc/hosts", when the first-run wizard is applied) and either file is missing, it SHALL write nothing and show in the main window the sheet "Install the system component", which explains that the administrator password is needed once, with the buttons Cancel and Install…. Cancel SHALL close the sheet and leave /etc/hosts as it is; the change stays in Host Flow and the next write attempt shows the sheet again. The write performed at launch SHALL NOT show the sheet when the files are missing: it is skipped silently. Only the presence of the two files is checked before a write; a service that is not registered is recognised after the write has failed.
 
 #### Scenario: Change without the component
 
@@ -30,16 +30,9 @@ The system component is made of two files, `/Library/PrivilegedHelperTools/com.c
 - **WHEN** Host Flow starts
 - **THEN** no sheet appears and /etc/hosts is not changed
 
-#### Scenario: Files present but service not registered
-
-- **GIVEN** both files of the component exist but no service `com.colilab.hostflow.helper` is registered with the system
-- **WHEN** the user activates a profile
-- **THEN** no install sheet appears
-- **AND** the write fails and the write-error alert is shown
-
 ### Requirement: Install from the prompt, then write
 
-Install… in the sheet SHALL ask for an administrator password through the standard macOS authentication dialog. When the installation succeeds the sheet SHALL close and Host Flow SHALL immediately write /etc/hosts from the current profiles, with the regular write of the active profiles, whatever operation raised the prompt; like any write, it also removes from outside the block the records a first-run adoption left pending ([first-run-onboarding](first-run-onboarding.md)). When the installation fails, including when the user cancels the authentication dialog, the sheet SHALL stay open with the error message below its description and nothing SHALL be written.
+Install… in the sheet "Install the system component" and Update… in the sheet "Update the system component" SHALL ask for an administrator password through the standard macOS authentication dialog. The sheet "Update the system component" explains that the installed component belongs to a different version of Host Flow and refuses its requests, and that updating it requires the administrator password, with the buttons Cancel and Update…; Cancel closes it and leaves /etc/hosts as it is. While the operation runs the buttons of the sheet SHALL be disabled with a spinner next to them, and the app SHALL stay responsive. When the installation succeeds the sheet SHALL close and Host Flow SHALL immediately write /etc/hosts from the current profiles, with the regular write of the active profiles, whatever operation raised the sheet; like any write, it also removes from outside the block the records a first-run adoption left pending ([first-run-onboarding](first-run-onboarding.md)). When the installation fails, including when the user cancels the authentication dialog, the sheet SHALL stay open with the error message below its description and nothing SHALL be written.
 
 #### Scenario: Installation succeeds
 
@@ -60,8 +53,7 @@ Install… in the sheet SHALL ask for an administrator password through the stan
 - **GIVEN** the system component is not installed
 - **AND** the user ran "Clean /etc/hosts", which raised the install sheet
 - **WHEN** the installation succeeds
-- **THEN** /etc/hosts is written with a managed block that holds no profile
-- **AND** the block markers stay in /etc/hosts instead of being removed
+- **THEN** the managed block and the blank line before it disappear from /etc/hosts
 
 #### Scenario: Prompt raised by the first-run wizard
 
@@ -71,9 +63,23 @@ Install… in the sheet SHALL ask for an administrator password through the stan
 - **THEN** /etc/hosts is written with the managed block of the new profile
 - **AND** the adopted custom lines no longer appear outside the block
 
+#### Scenario: Update succeeds
+
+- **GIVEN** the sheet "Update the system component" was raised by activating a profile
+- **WHEN** the user clicks Update… and enters an administrator password
+- **THEN** the sheet closes
+- **AND** /etc/hosts is written with the managed block of the active profiles
+
+#### Scenario: App responsive during the installation
+
+- **GIVEN** the install sheet is shown
+- **WHEN** the user clicks Install… and the macOS authentication dialog is open
+- **THEN** the buttons of the sheet are disabled and the spinner is visible
+- **AND** the main thread of Host Flow is not blocked waiting for the dialog
+
 ### Requirement: Installation replaces any previous registration
 
-Installing SHALL first stop and unregister any service already registered under the label `com.colilab.hostflow.helper`, including a stale registration left behind when the app was deleted without uninstalling the component (for example by a Homebrew uninstall), then put the component bundled with the running app in place of the installed one, owned by root, and register it. The installation SHALL fail with an error when the service is not registered once it has finished, or when the running app does not contain the component.
+Installing SHALL first stop and unregister any service already registered under the label `com.colilab.hostflow.helper`, including a stale registration left behind when the app was deleted without uninstalling the component (for example by a Homebrew uninstall), then put the component bundled with the running app in place of the installed one, owned by root, and register it. The installation SHALL fail with an error, and the status of the component SHALL become Error, when the service is not registered once it has finished or when the running app does not contain the component; in the latter case the authentication dialog SHALL NOT appear.
 
 #### Scenario: Stale registration left behind
 
@@ -90,25 +96,26 @@ Installing SHALL first stop and unregister any service already registered under 
 #### Scenario: Component missing from the app
 
 - **GIVEN** the running app does not contain the component
-- **WHEN** the user clicks Install…
+- **WHEN** the user clicks Install… in Settings
 - **THEN** no authentication dialog is shown
-- **AND** the error "Helper resource not found in app bundle:" followed by the missing path is shown
+- **AND** the error "Helper resource not found in app bundle:" followed by the missing path is shown below the button
+- **AND** the status becomes Error
 
 ### Requirement: An app update leaves the installed component in place
 
-The installed component SHALL be replaced only by an installation started from Host Flow; updating the app SHALL NOT replace it, and it keeps accepting only the builds it authorizes. When a release of the app is authorized with a different key than the installed component trusts, every write SHALL fail until the user uninstalls and installs the component again from Settings.
+The installed component SHALL be replaced only by an installation or an update started from Host Flow; updating the app SHALL NOT replace it, and the component keeps accepting only the builds it authorizes. When a release of the app is authorized with a different key than the installed component trusts, the first write that fails SHALL raise the sheet "Update the system component", and once it is updated writes SHALL succeed.
 
 #### Scenario: Release authorized with a new key
 
 - **GIVEN** the installed component trusts the authorization key of an earlier release
 - **AND** Host Flow was updated to a release authorized with a new key
 - **WHEN** the user activates a profile
-- **THEN** the write fails and the write-error alert is shown
-- **AND** after Uninstall… and Install… in Settings the next write succeeds
+- **THEN** /etc/hosts is not changed and the sheet "Update the system component" appears
+- **AND** after Update… and the administrator password /etc/hosts is written with the managed block of the active profiles
 
 ### Requirement: System component section in Settings
 
-Settings SHALL show a "System component" section with a Status line, Installed in secondary colour, Not installed or Error in red. The status SHALL be checked against the system each time the section appears: Installed only when both files of the component exist and the service is registered, Not installed otherwise. The section SHALL show Uninstall… when the status is Installed and Install… otherwise, both disabled while an operation runs; an error of the last operation is shown in red below the button, and a failure of the administrator step turns the status to Error. Installing from Settings SHALL NOT write /etc/hosts.
+Settings SHALL show a "System component" section with a Status line, Installed in secondary colour, Not installed or Error in red. The status SHALL be checked against the system each time the section appears, without blocking the interface: Installed only when both files of the component exist and the service is registered, Not installed otherwise. The section SHALL show Uninstall… when the status is Installed and Install… otherwise; while an operation runs the button SHALL be disabled with a spinner next to it, and Settings SHALL stay responsive. An error of the last operation is shown in red below the button, and a failed installation or uninstallation turns the status to Error. Installing from Settings SHALL NOT write /etc/hosts.
 
 #### Scenario: Status checked on opening
 
@@ -128,6 +135,13 @@ Settings SHALL show a "System component" section with a Status line, Installed i
 - **WHEN** the user clicks Install… and enters an administrator password
 - **THEN** the status becomes Installed and Uninstall… is shown
 - **AND** /etc/hosts is not written until the next write attempt
+
+#### Scenario: Spinner during the operation
+
+- **GIVEN** the status is Not installed
+- **WHEN** the user clicks Install… and the macOS authentication dialog is open
+- **THEN** the button is disabled and the spinner is visible next to it
+- **AND** the main thread of Host Flow is not blocked waiting for the dialog
 
 ### Requirement: Uninstall keeps the backup and the managed block
 
@@ -219,6 +233,48 @@ Every failed write SHALL be appended as a line with an ISO 8601 timestamp and th
 - **THEN** the system log holds a `[HostFlowHelper] rejecting connection` entry with the reason
 - **AND** `/Library/Logs/HostFlow/helper.log` is unchanged
 
+### Requirement: Diagnosis when the component refuses a request
+
+When a write of /etc/hosts, the one at launch included, fails because the connection to the system component is refused or interrupted, Host Flow SHALL check, without blocking the interface, whether the service `com.colilab.hostflow.helper` is registered with the system and whether the installed component is identical to the one bundled with the running app. With the service not registered it SHALL show the sheet "Install the system component"; with an installed component that differs from the app's it SHALL show the sheet "Update the system component"; otherwise it SHALL show the write-error alert with the message "The system component refused the request from Host Flow. Reinstall it from Settings.". In all three cases /etc/hosts MUST NOT change.
+
+#### Scenario: Files present but service not registered
+
+- **GIVEN** both files of the component exist but no service `com.colilab.hostflow.helper` is registered with the system
+- **WHEN** the user activates a profile
+- **THEN** /etc/hosts is not changed
+- **AND** the sheet "Install the system component" appears instead of the write-error alert
+
+#### Scenario: Component of another version
+
+- **GIVEN** the installed component differs from the one bundled with the app and refuses its connection
+- **WHEN** the user activates a profile
+- **THEN** /etc/hosts is not changed
+- **AND** the sheet "Update the system component" appears
+
+#### Scenario: Refusal by the app's own component
+
+- **GIVEN** the installed component is registered, identical to the one bundled with the app, and refuses the connection
+- **WHEN** the user activates a profile
+- **THEN** /etc/hosts is not changed
+- **AND** the write-error alert shows the message "The system component refused the request from Host Flow. Reinstall it from Settings."
+
+#### Scenario: Component of another version at launch
+
+- **GIVEN** the installed component differs from the one bundled with the app and refuses its connection
+- **WHEN** Host Flow starts
+- **THEN** the sheet "Update the system component" appears
+
+### Requirement: Response time limit of the component
+
+A write request to the system component that gets no reply within 10 seconds SHALL be treated as failed: Host Flow SHALL close the connection, stop showing a write in progress and show the write-error alert with the message "The system component did not respond within 10 seconds.".
+
+#### Scenario: Component stuck
+
+- **GIVEN** the system component accepts the connection but does not reply
+- **WHEN** the user activates a profile
+- **THEN** after 10 seconds the write-in-progress indicator disappears
+- **AND** the write-error alert shows the message "The system component did not respond within 10 seconds."
+
 ## Flow
 
 ```mermaid
@@ -240,9 +296,14 @@ sequenceDiagram
         App->>Comp: connect and send the new content
     end
     Comp->>Comp: accept only an authorized build
-    Comp->>Hosts: copy to /etc/hosts.hostflow.bak
-    Comp->>Hosts: atomic replace (root:wheel 0644)
-    Comp-->>App: success or error
+    alt connection refused or interrupted
+        App->>App: check registration, compare with the bundled component
+        App->>User: install sheet, update sheet or refusal alert
+    else accepted
+        Comp->>Hosts: copy to /etc/hosts.hostflow.bak
+        Comp->>Hosts: atomic replace (root:wheel 0644)
+        Comp-->>App: success or error
+    end
 ```
 
 ## States

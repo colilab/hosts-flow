@@ -24,7 +24,7 @@ Host Flow SHALL run as a status bar accessory: its only permanent presence is th
 
 ### Requirement: Icon colour
 
-The menu bar icon SHALL be red while the last write to `/etc/hosts` has failed, until its error is dismissed or a new write starts. Otherwise it SHALL be the system accent colour when at least one user profile is active, and the secondary colour when none is. The Default profile MUST NOT count as an active profile, so the icon tells whether the user's own hosts are in effect.
+The menu bar icon SHALL be red while the last write to `/etc/hosts` has failed, until its error is dismissed or a new write starts; a write that the diagnosis of the system component turns into the install or update sheet counts as failed until that sheet is closed. Otherwise it SHALL be the system accent colour when at least one user profile is active, and the secondary colour when none is. The Default profile MUST NOT count as an active profile, so the icon tells whether the user's own hosts are in effect.
 
 #### Scenario: A user profile active
 
@@ -45,10 +45,17 @@ The menu bar icon SHALL be red while the last write to `/etc/hosts` has failed, 
 - **WHEN** a write to `/etc/hosts` fails
 - **THEN** the icon turns red
 
+#### Scenario: Write refused by a component of another version
+
+- **GIVEN** the installed component differs from the one bundled with the app and refuses its connection
+- **AND** the main window is closed
+- **WHEN** the user activates a profile from the menu bar
+- **THEN** the icon turns red and the tooltip reads "Host Flow — Failed to write /etc/hosts"
+
 #### Scenario: Write error dismissed
 
 - **GIVEN** the icon is red after a failed write
-- **WHEN** the user dismisses the write error, or a new write to `/etc/hosts` starts
+- **WHEN** the user dismisses the write error or the component sheet, or a new write to `/etc/hosts` starts
 - **THEN** the icon goes back to the accent or secondary colour, by the active user profiles
 
 ### Requirement: Icon tooltip
