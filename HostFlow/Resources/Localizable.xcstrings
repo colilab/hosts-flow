@@ -2739,8 +2739,8 @@
     },
     "onboarding.first_run.start_empty.confirm.message" : {
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your /etc/hosts file will not be modified. Existing records will stay visible in the read-only Default profile; you can rebuild your setup from scratch." } },
-        "it" : { "stringUnit" : { "state" : "translated", "value" : "Il tuo /etc/hosts non verrà modificato. I record esistenti resteranno visibili nel profilo Default (sola lettura); potrai ricostruire la tua configurazione da zero." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your /etc/hosts file will not be modified. The existing records stay in the file and keep working, but they won't appear in any Host Flow profile; you can rebuild your setup from scratch." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Il tuo /etc/hosts non verrà modificato. I record esistenti restano nel file e continuano a funzionare, ma non compariranno in nessun profilo di Host Flow; potrai ricostruire la tua configurazione da zero." } }
       }
     },
     "onboarding.first_run.preview.title" : {
@@ -2771,6 +2771,12 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom records (%d)" } },
         "it" : { "stringUnit" : { "state" : "translated", "value" : "Record personalizzati (%d)" } }
+      }
+    },
+    "onboarding.first_run.preview.system.empty" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No system records in /etc/hosts." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nessun record di sistema in /etc/hosts." } }
       }
     },
     "onboarding.first_run.preview.system.title" : {

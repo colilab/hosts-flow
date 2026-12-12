@@ -15,6 +15,7 @@ final class ProfileStore {
 
     private static let debounceInterval: Duration = .milliseconds(500)
     private static let onboardingCompletedKey = "hostflow.onboarding.firstRun.completed"
+    private static let onboardingPendingRemovalKey = "hostflow.onboarding.firstRun.pendingRemoval"
 
     func toggleProfile(_ profile: Profile, context: ModelContext) {
         profile.isActive.toggle()
@@ -152,16 +153,13 @@ final class ProfileStore {
     func shouldShowFirstRunOnboarding(context: ModelContext) -> Bool {
         if UserDefaults.standard.bool(forKey: Self.onboardingCompletedKey) { return false }
         if userProfileCount(context: context) > 0 { return false }
-        return !discoverOnboardingCustoms().isEmpty
+        return !(discoverOnboardingHosts()?.custom.isEmpty ?? true)
     }
 
-    func discoverOnboardingCustoms() -> [ParsedHostRecord] {
-        do {
-            let classified = try HostsFileParser.parseSystemHostsClassified()
-            return classified.custom
-        } catch {
-            return []
-        }
+    /// The records outside the managed block as the wizard reads them, or nil when /etc/hosts
+    /// cannot be read or its markers are malformed.
+    func discoverOnboardingHosts() -> ClassifiedHosts? {
+        try? HostsFileParser.parseSystemHostsClassified()
     }
 
     func completeOnboardingImporting(customs: [ParsedHostRecord], profileName: String, context: ModelContext) {
@@ -188,30 +186,46 @@ final class ProfileStore {
         try? context.save()
 
         markFirstRunOnboardingCompleted()
-        pruneAndWrite(context: context)
+        // The adopted lines leave the outside of the block with the first write that succeeds,
+        // even if the helper is missing now or this write fails.
+        pendingOnboardingRemoval = Set(customs)
+        writeHosts(context: context)
     }
 
     func markFirstRunOnboardingCompleted() {
         UserDefaults.standard.set(true, forKey: Self.onboardingCompletedKey)
     }
 
-    private func pruneAndWrite(context: ModelContext) {
-        writeDebouncer?.cancel()
-        writeDebouncer = nil
-
-        HelperInstaller.shared.refreshStatus()
-        if !HelperInstaller.shared.isInstalled {
-            helperMissing = true
-            return
+    /// Records adopted by the first-run wizard still to be removed from outside the block, kept
+    /// across launches until a write of /etc/hosts succeeds.
+    private var pendingOnboardingRemoval: Set<ParsedHostRecord> {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: Self.onboardingPendingRemovalKey),
+                  let records = try? JSONDecoder().decode([ParsedHostRecord].self, from: data)
+            else { return [] }
+            return Set(records)
         }
-        let descriptor = FetchDescriptor<Profile>()
-        guard let profiles = try? context.fetch(descriptor) else { return }
+        set {
+            if newValue.isEmpty {
+                UserDefaults.standard.removeObject(forKey: Self.onboardingPendingRemovalKey)
+            } else if let data = try? JSONEncoder().encode(Array(newValue)) {
+                UserDefaults.standard.set(data, forKey: Self.onboardingPendingRemovalKey)
+            }
+        }
+    }
+
+    /// Writes the block, removing the pending adopted records too, and clears them once the write succeeds.
+    private func startWrite(profiles: [Profile]) {
+        let adopted = pendingOnboardingRemoval
         isWritingHosts = true
         lastWriteError = nil
         Task { @MainActor [weak self] in
             defer { self?.isWritingHosts = false }
             do {
-                try await HostsFileManager.shared.pruneUnmanagedKeepingSystem(profiles: profiles)
+                try await HostsFileManager.shared.write(profiles: profiles, removingAdopted: adopted)
+                if !adopted.isEmpty {
+                    self?.pendingOnboardingRemoval = []
+                }
                 self?.lastWriteAt = Date()
             } catch {
                 self?.lastWriteError = error.localizedDescription
@@ -229,7 +243,7 @@ final class ProfileStore {
 
         let systemEntries: [ParsedHostRecord]
         do {
-            systemEntries = try HostsFileParser.parseSystemHostsClassified().system
+            systemEntries = try HostsFileParser.parseSystemHosts().filter(SystemHostEntries.isSystem)
         } catch {
             print("HostFlow: seed could not read /etc/hosts — \(error.localizedDescription). Creating empty Default.")
             systemEntries = []
@@ -332,6 +346,8 @@ final class ProfileStore {
         defaultProfile?.isActive = true
 
         try? context.save()
+        // The adopted records lived in the profiles just deleted, so their lines stay outside the block.
+        pendingOnboardingRemoval = []
 
         HelperInstaller.shared.refreshStatus()
         if !HelperInstaller.shared.isInstalled {
@@ -357,17 +373,7 @@ final class ProfileStore {
         guard HelperInstaller.shared.isInstalled else { return }
         let descriptor = FetchDescriptor<Profile>()
         guard let profiles = try? context.fetch(descriptor) else { return }
-        isWritingHosts = true
-        lastWriteError = nil
-        Task { @MainActor [weak self] in
-            defer { self?.isWritingHosts = false }
-            do {
-                try await HostsFileManager.shared.write(profiles: profiles)
-                self?.lastWriteAt = Date()
-            } catch {
-                self?.lastWriteError = error.localizedDescription
-            }
-        }
+        startWrite(profiles: profiles)
     }
 
     private func writeHostsImmediate(context: ModelContext) {
@@ -378,16 +384,6 @@ final class ProfileStore {
         }
         let descriptor = FetchDescriptor<Profile>()
         guard let profiles = try? context.fetch(descriptor) else { return }
-        isWritingHosts = true
-        lastWriteError = nil
-        Task { @MainActor [weak self] in
-            defer { self?.isWritingHosts = false }
-            do {
-                try await HostsFileManager.shared.write(profiles: profiles)
-                self?.lastWriteAt = Date()
-            } catch {
-                self?.lastWriteError = error.localizedDescription
-            }
-        }
+        startWrite(profiles: profiles)
     }
 }

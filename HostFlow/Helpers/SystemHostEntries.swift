@@ -21,11 +21,8 @@ enum SystemHostEntries {
         isSystem(ip: record.ip, hostname: record.hostname)
     }
 
-    static var canonicalEntries: [ParsedHostRecord] {
-        [
-            ParsedHostRecord(ip: "127.0.0.1", hostname: "localhost", isEnabled: true),
-            ParsedHostRecord(ip: "255.255.255.255", hostname: "broadcasthost", isEnabled: true),
-            ParsedHostRecord(ip: "::1", hostname: "localhost", isEnabled: true)
-        ]
+    /// True for a hostname that appears in a system entry (`localhost`, `broadcasthost`).
+    static func isSystemHostname(_ hostname: String) -> Bool {
+        entries.contains { $0.hostname == hostname }
     }
 }

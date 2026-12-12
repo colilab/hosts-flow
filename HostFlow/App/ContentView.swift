@@ -4,7 +4,7 @@ import AppKit
 
 private struct FirstRunPayload: Identifiable {
     let id = UUID()
-    let customs: [ParsedHostRecord]
+    let hosts: ClassifiedHosts
 }
 
 struct ContentView: View {
@@ -15,17 +15,17 @@ struct ContentView: View {
     @Environment(ProfileStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @State private var watcher = HostsFileWatcher()
-    @State private var firstRunCustoms: [ParsedHostRecord]?
+    @State private var firstRunHosts: ClassifiedHosts?
 
     var body: some View {
         @Bindable var store = store
         return content
             .sheet(item: Binding(
-                get: { firstRunCustoms.map(FirstRunPayload.init) },
-                set: { if $0 == nil { firstRunCustoms = nil } }
+                get: { firstRunHosts.map(FirstRunPayload.init) },
+                set: { if $0 == nil { firstRunHosts = nil } }
             )) { payload in
-                FirstRunOnboardingSheet(customs: payload.customs) { _ in
-                    firstRunCustoms = nil
+                FirstRunOnboardingSheet(hosts: payload.hosts) { _ in
+                    firstRunHosts = nil
                 }
             }
             .sheet(isPresented: $store.helperMissing) {
@@ -80,7 +80,7 @@ struct ContentView: View {
             store.applyOnLaunch(context: context)
             watcher.start(profileStore: store, context: context)
             if store.shouldShowFirstRunOnboarding(context: context) {
-                firstRunCustoms = store.discoverOnboardingCustoms()
+                firstRunHosts = store.discoverOnboardingHosts()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in

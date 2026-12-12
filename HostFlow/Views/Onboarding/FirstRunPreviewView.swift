@@ -4,6 +4,7 @@ struct FirstRunPreviewView: View {
 
     let customs: [ParsedHostRecord]
     let systemEntries: [ParsedHostRecord]
+    let existingNames: [String]
     @Binding var profileName: String
     let onBack: () -> Void
     let onApply: () -> Void
@@ -12,8 +13,15 @@ struct FirstRunPreviewView: View {
         profileName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var nameIsReserved: Bool {
-        HostsFileManager.profileNameCollidesWithMarker(trimmedName)
+    private var nameError: LocalizedStringKey? {
+        if trimmedName.isEmpty { return nil }
+        if existingNames.contains(where: { $0.lowercased() == trimmedName.lowercased() }) {
+            return "profile.add.error.duplicate"
+        }
+        if HostsFileManager.profileNameCollidesWithMarker(trimmedName) {
+            return "profile.name.error.reserved"
+        }
+        return nil
     }
 
     var body: some View {
@@ -38,8 +46,8 @@ struct FirstRunPreviewView: View {
                     .foregroundStyle(.secondary)
                 TextField("onboarding.first_run.preview.profile_name.placeholder", text: $profileName)
                     .textFieldStyle(.roundedBorder)
-                if nameIsReserved {
-                    Text("profile.name.error.reserved")
+                if let nameError {
+                    Text(nameError)
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
@@ -51,13 +59,21 @@ struct FirstRunPreviewView: View {
                     customs.count
                 ))
                 .font(.headline)
-                recordList(customs, dimmedWhenDisabled: true)
+                recordList(customs)
                     .frame(maxHeight: 180)
             }
 
             DisclosureGroup {
-                recordList(systemEntries, dimmedWhenDisabled: false)
-                    .frame(maxHeight: 100)
+                if systemEntries.isEmpty {
+                    Text("onboarding.first_run.preview.system.empty")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 4)
+                } else {
+                    recordList(systemEntries)
+                        .frame(maxHeight: 100)
+                }
             } label: {
                 Text("onboarding.first_run.preview.system.title")
                     .font(.headline)
@@ -78,13 +94,13 @@ struct FirstRunPreviewView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
-                .disabled(trimmedName.isEmpty || nameIsReserved)
+                .disabled(trimmedName.isEmpty || nameError != nil)
             }
         }
         .padding(24)
     }
 
-    private func recordList(_ records: [ParsedHostRecord], dimmedWhenDisabled: Bool) -> some View {
+    private func recordList(_ records: [ParsedHostRecord]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(records.enumerated()), id: \.offset) { _, record in
@@ -101,7 +117,7 @@ struct FirstRunPreviewView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .opacity(dimmedWhenDisabled && !record.isEnabled ? 0.55 : 1.0)
+                    .opacity(!record.isEnabled ? 0.55 : 1.0)
                 }
             }
             .padding(8)

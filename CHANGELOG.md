@@ -1,5 +1,46 @@
 # Changelog
 
+## [2026-12-12] — First-run onboarding without losing records
+
+**Type:** bugfix
+
+### Context
+Adopting the custom records of `/etc/hosts` in the first-run wizard could lose or duplicate them:
+- **Invalid hostnames:** a line such as `10.0.0.7 my_service.local` was not adopted, but was removed from `/etc/hosts`.
+- **Lines added while the wizard was open** were removed and ended up nowhere.
+- **Prose comments** such as `# 10.0.0.1 is my router` became the disabled records `is`, `my`, `router`, and the line was removed.
+- **No system component, or a failed write then Retry:** the wizard was already completed and the later writes were normal ones, so the records stayed in `/etc/hosts` twice, outside and inside the block.
+- **"Start from scratch"** said the records stay visible in the read-only Default profile, which holds only system entries.
+- **Profile name:** typing "Default" created a second, editable profile with that name.
+- **Preview:** "System records (Default)" always showed the three standard entries, not the ones in the file.
+
+### Changes
+- **Only adopted records are removed:** after adoption, the write removes from outside the block only the hostnames that match an adopted IP, hostname and enabled state. A line left without hostnames goes. A line that keeps some hostnames keeps them, with its comment mark and trailing comment. Invalid hostnames, system entries, lines added later and prose comments stay as they are.
+- **Commented lines in the wizard:** a commented line gives records only when every word after the IP is a valid hostname with a dot, or `localhost`/`broadcasthost`. The hosts-file import in Settings keeps the lenient reading.
+- **Pending removal:** the adopted records are stored in `UserDefaults` (`hostflow.onboarding.firstRun.pendingRemoval`) until a write of `/etc/hosts` succeeds. The first successful write removes them: after the install, after Retry, at launch or after any change. "Clean /etc/hosts" discards the pending removal, since it deletes the profiles that hold those records.
+- **"Start from scratch" message:** it now says the records stay in the file and keep working, but appear in no Host Flow profile.
+- **Unique name:** the preview rejects a name already used by a profile, case-insensitively, Default included. It shows "A profile with this name already exists." and disables Continue.
+- **System list:** the preview shows the system entries found outside the block, in file order, with commented ones dimmed and tagged "disabled". It shows "No system records in /etc/hosts." when there are none.
+- **Review findings:**
+  - **Fixed:** with broken markers, the first-run removal could delete lines inside the old block. It now skips every line from the first to the last marker.
+  - **Fixed:** a file with two complete blocks was read as valid, so the wizard opened with the second block's records. Any marker layout other than none or one valid pair is now malformed when the file is read.
+  - **Left open:** writes to `/etc/hosts` are not serialized. Two overlapping writes can bring back lines that one of them had just removed.
+  - **Left open:** with a broken block, any `# --- X ---` line in the file is treated as a profile header, and the active lines under it are commented out.
+  - **Left open:** a restore from backups creates inactive profiles, so the launch write removes the managed block.
+
+### Files modified
+- `HostFlow/Helpers/HostsFileParser.swift` — `ParsedHostRecord` is `Hashable`/`Codable`; `hostLine(_:strictComments:)` with the stricter reading of commented lines, used by the wizard
+- `HostFlow/Helpers/HostsFileManager.swift` — `write(profiles:removingAdopted:)` and `removingAdopted(from:adopted:)` replace the old prune; `parse` rejects every marker layout but one valid pair
+- `HostFlow/Helpers/SystemHostEntries.swift` — `isSystemHostname` added, the unused `canonicalEntries` removed
+- `HostFlow/Stores/ProfileStore.swift` — persistent pending removal applied by every write and cleared on success or by Clean; `discoverOnboardingHosts` returns the system and custom records
+- `HostFlow/App/ContentView.swift` — passes the classified records to the first-run sheet
+- `HostFlow/Views/Onboarding/FirstRunOnboardingSheet.swift` — uses the custom and system records of the file, passes the existing profile names to the preview
+- `HostFlow/Views/Onboarding/FirstRunPreviewView.swift` — duplicate-name check, real system list with an empty state
+- `HostFlow/Resources/Localizable.xcstrings` — corrected `onboarding.first_run.start_empty.confirm.message`, new `onboarding.first_run.preview.system.empty` (en, it)
+- `docs/capabilities/first-run-onboarding.md` — wizard detection, Start from scratch, preview, adoption, removal and pending-removal requirements
+- `docs/capabilities/privileged-helper.md` — the write after the install also removes the pending adopted records
+- `docs/architecture.md` — first-run removal, strict comment reading, unique first-run name, new `UserDefaults` key, malformed marker layouts
+
 ## [2026-12-12] — Keep the managed block of /etc/hosts intact
 
 **Type:** bugfix

@@ -39,7 +39,7 @@ The system component is made of two files, `/Library/PrivilegedHelperTools/com.c
 
 ### Requirement: Install from the prompt, then write
 
-Install… in the sheet SHALL ask for an administrator password through the standard macOS authentication dialog. When the installation succeeds the sheet SHALL close and Host Flow SHALL immediately write /etc/hosts from the current profiles, with the regular write of the active profiles, whatever operation raised the prompt. When the installation fails, including when the user cancels the authentication dialog, the sheet SHALL stay open with the error message below its description and nothing SHALL be written.
+Install… in the sheet SHALL ask for an administrator password through the standard macOS authentication dialog. When the installation succeeds the sheet SHALL close and Host Flow SHALL immediately write /etc/hosts from the current profiles, with the regular write of the active profiles, whatever operation raised the prompt; like any write, it also removes from outside the block the records a first-run adoption left pending ([first-run-onboarding](first-run-onboarding.md)). When the installation fails, including when the user cancels the authentication dialog, the sheet SHALL stay open with the error message below its description and nothing SHALL be written.
 
 #### Scenario: Installation succeeds
 
@@ -69,7 +69,7 @@ Install… in the sheet SHALL ask for an administrator password through the stan
 - **AND** applying the first-run wizard raised the install sheet
 - **WHEN** the installation succeeds
 - **THEN** /etc/hosts is written with the managed block of the new profile
-- **AND** the custom lines outside the block are not pruned
+- **AND** the adopted custom lines no longer appear outside the block
 
 ### Requirement: Installation replaces any previous registration
 

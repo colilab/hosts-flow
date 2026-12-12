@@ -15,11 +15,12 @@ enum FirstRunOnboardingOutcome {
 
 struct FirstRunOnboardingSheet: View {
 
-    let customs: [ParsedHostRecord]
+    let hosts: ClassifiedHosts
     let onComplete: (FirstRunOnboardingOutcome) -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Environment(ProfileStore.self) private var store
+    @Query private var profiles: [Profile]
 
     @State private var step: FirstRunOnboardingStep = .welcome
     @State private var profileName: String = ""
@@ -32,7 +33,7 @@ struct FirstRunOnboardingSheet: View {
             switch step {
             case .welcome:
                 FirstRunWelcomeView(
-                    customCount: customs.count,
+                    customCount: hosts.custom.count,
                     onContinue: {
                         profileName = String(localized: "onboarding.first_run.profile.imported.default_name")
                         step = .preview
@@ -42,8 +43,9 @@ struct FirstRunOnboardingSheet: View {
                 )
             case .preview:
                 FirstRunPreviewView(
-                    customs: customs,
-                    systemEntries: SystemHostEntries.canonicalEntries,
+                    customs: hosts.custom,
+                    systemEntries: hosts.system,
+                    existingNames: profiles.map(\.name),
                     profileName: $profileName,
                     onBack: { step = .welcome },
                     onApply: { applyImport() }
@@ -89,7 +91,7 @@ struct FirstRunOnboardingSheet: View {
 
     private func applyImport() {
         store.completeOnboardingImporting(
-            customs: customs,
+            customs: hosts.custom,
             profileName: profileName,
             context: modelContext
         )

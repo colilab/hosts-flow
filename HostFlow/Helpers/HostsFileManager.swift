@@ -44,16 +44,13 @@ final class HostsFileManager {
     }
 
     /// Writes the block of the active user profiles, or removes the block when none is active.
-    func write(profiles: [Profile]) async throws {
-        let current = try readRaw()
+    /// `adopted` holds the records the first-run wizard adopted, which are also removed from outside the block.
+    func write(profiles: [Profile], removingAdopted adopted: Set<ParsedHostRecord> = []) async throws {
+        var current = try readRaw()
+        if !adopted.isEmpty {
+            current = Self.removingAdopted(from: current, adopted: adopted)
+        }
         let updated = replaceBlock(in: current, with: buildBlock(from: profiles))
-        try await HostsXPCClient.shared.writeHosts(updated)
-    }
-
-    func pruneUnmanagedKeepingSystem(profiles: [Profile]) async throws {
-        let current = try readRaw()
-        let pruned = pruneUnmanaged(current)
-        let updated = replaceBlock(in: pruned, with: buildBlock(from: profiles))
         try await HostsXPCClient.shared.writeHosts(updated)
     }
 
@@ -108,26 +105,19 @@ final class HostsFileManager {
         }
     }
 
+    /// Splits the file around its block; any marker layout other than one valid pair is malformed.
     private func parse(_ content: String) throws -> HostsFileContent {
         let lines = content.components(separatedBy: "\n")
-        let startIdx = lines.firstIndex(of: blockStart)
-        let endIdx = lines.firstIndex(of: blockEnd)
-
-        switch (startIdx, endIdx) {
-        case (nil, nil):
+        switch markerLayout(of: lines) {
+        case .none:
             return HostsFileContent(preBlock: content, block: nil, postBlock: "")
-
-        case let (start?, end?) where start < end:
-            let preLines = lines[..<start]
-            let blockLines = lines[(start + 1)..<end]
-            let postLines = (end + 1) < lines.count ? lines[(end + 1)...] : lines[lines.endIndex..<lines.endIndex]
+        case let .valid(start, end):
             return HostsFileContent(
-                preBlock: preLines.joined(separator: "\n"),
-                block: blockLines.joined(separator: "\n"),
-                postBlock: postLines.joined(separator: "\n")
+                preBlock: lines[..<start].joined(separator: "\n"),
+                block: lines[(start + 1)..<end].joined(separator: "\n"),
+                postBlock: lines[(end + 1)...].joined(separator: "\n")
             )
-
-        default:
+        case .broken:
             throw HostsFileError.malformedBlock
         }
     }
@@ -154,72 +144,49 @@ final class HostsFileManager {
         return lines.joined(separator: "\n")
     }
 
-    private func pruneUnmanaged(_ content: String) -> String {
-        var inBlock = false
-        var resultLines: [String] = []
-        for rawLine in content.components(separatedBy: "\n") {
-            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
-            if trimmed == blockStart {
-                inBlock = true
-                resultLines.append(rawLine)
+    /// Removes the adopted records from the lines outside a valid block: from each line that gives
+    /// records under the wizard's rules, the hostnames whose IP, hostname and enabled state match an
+    /// adopted record. A line left without hostnames goes; any other line stays as it is.
+    static func removingAdopted(from content: String, adopted: Set<ParsedHostRecord>) -> String {
+        let manager = shared
+        let lines = content.components(separatedBy: "\n")
+        // The lines of a block, valid or broken (first to last marker), are never removed here:
+        // a broken block is disarmed by `replaceBlock`, which deletes nothing but the markers.
+        var block: ClosedRange<Int>?
+        switch manager.markerLayout(of: lines) {
+        case let .valid(start, end):
+            block = start...end
+        case .broken:
+            let markers = lines.indices.filter { lines[$0] == manager.blockStart || lines[$0] == manager.blockEnd }
+            if let first = markers.first, let last = markers.last {
+                block = first...last
+            }
+        case .none:
+            break
+        }
+        var result: [String] = []
+        for (index, rawLine) in lines.enumerated() {
+            if block?.contains(index) == true || rawLine == manager.blockStart || rawLine == manager.blockEnd {
+                result.append(rawLine)
                 continue
             }
-            if trimmed == blockEnd {
-                inBlock = false
-                resultLines.append(rawLine)
+            guard let line = HostsFileParser.hostLine(rawLine, strictComments: true) else {
+                result.append(rawLine)
                 continue
             }
-            if inBlock {
-                resultLines.append(rawLine)
+            let kept = line.hostnames.filter {
+                !adopted.contains(ParsedHostRecord(ip: line.ip, hostname: $0, isEnabled: !line.isCommented))
+            }
+            if kept.isEmpty { continue }
+            if kept.count == line.hostnames.count {
+                result.append(rawLine)
                 continue
             }
-            if let sanitized = sanitizeUnmanagedLine(rawLine) {
-                resultLines.append(sanitized)
-            }
+            let prefix = line.isCommented ? "# " : ""
+            let suffix = line.trail.isEmpty ? "" : " \(line.trail)"
+            result.append("\(prefix)\(line.ip) \(kept.joined(separator: " "))\(suffix)")
         }
-        return resultLines.joined(separator: "\n")
-    }
-
-    private func sanitizeUnmanagedLine(_ rawLine: String) -> String? {
-        let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return rawLine }
-
-        let isCommented = trimmed.hasPrefix("#")
-        let payload = isCommented
-            ? String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
-            : trimmed
-
-        let body: String
-        let trail: String
-        if let hashIdx = payload.firstIndex(of: "#") {
-            body = String(payload[..<hashIdx]).trimmingCharacters(in: .whitespaces)
-            trail = String(payload[hashIdx...])
-        } else {
-            body = payload
-            trail = ""
-        }
-
-        guard !body.isEmpty else { return rawLine }
-
-        let tokens = body.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        guard tokens.count >= 2, HostValidator.isValidIP(tokens[0]) else {
-            return rawLine
-        }
-
-        let ip = tokens[0]
-        let hostnames = Array(tokens.dropFirst())
-        let kept = hostnames.filter { SystemHostEntries.isSystem(ip: ip, hostname: $0) }
-
-        if kept.isEmpty {
-            return nil
-        }
-        if kept.count == hostnames.count {
-            return rawLine
-        }
-
-        let prefix = isCommented ? "# " : ""
-        let suffix = trail.isEmpty ? "" : " \(trail)"
-        return "\(prefix)\(ip) \(kept.joined(separator: " "))\(suffix)"
+        return result.joined(separator: "\n")
     }
 
     /// Drops every marker line and comments out the records left under a profile header
