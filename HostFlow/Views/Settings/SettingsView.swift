@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 private let loginItemsSettingsURL = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
 
     @Environment(AppSettings.self) private var settings
     @Environment(ProfileStore.self) private var store
@@ -153,7 +154,7 @@ struct SettingsView: View {
             presenting: settings.launchAtLoginAlert
         ) { alert in
             switch alert {
-            case .registrationFailed:
+            case .changeFailed:
                 Button("common.button.ok", role: .cancel) {}
             case .requiresApproval:
                 Button("settings.launch_alert.open_settings") {
@@ -163,8 +164,8 @@ struct SettingsView: View {
             }
         } message: { alert in
             switch alert {
-            case .registrationFailed(let message):
-                Text(String(format: String(localized: "settings.launch_alert.failed.message"), message))
+            case .changeFailed:
+                Text(alert.failureMessage(locale: locale) ?? "")
             case .requiresApproval:
                 Text("settings.launch_alert.approval.message")
             }
@@ -248,7 +249,7 @@ struct SettingsView: View {
             return
         }
         let panel = NSSavePanel()
-        panel.title = String(localized: "settings.advanced.export.panel.title")
+        panel.title = AppLocalization.string("settings.advanced.export.panel.title", locale: locale)
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = defaultExportFilename
         panel.begin { response in
@@ -264,7 +265,7 @@ struct SettingsView: View {
 
     private func startImport() {
         let panel = NSOpenPanel()
-        panel.title = String(localized: "settings.advanced.import.panel.title")
+        panel.title = AppLocalization.string("settings.advanced.import.panel.title", locale: locale)
         panel.allowedContentTypes = [.plainText, .data]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -280,7 +281,7 @@ struct SettingsView: View {
 
     private func startImportJSON() {
         let panel = NSOpenPanel()
-        panel.title = String(localized: "settings.advanced.import.json.panel.title")
+        panel.title = AppLocalization.string("settings.advanced.import.json.panel.title", locale: locale)
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -333,13 +334,13 @@ struct SettingsView: View {
         let relative = date.formatted(
             .relative(presentation: .named).locale(settings.resolvedLocale)
         )
-        return String(format: String(localized: "settings.about.last_checked"), relative)
+        return AppLocalization.format("settings.about.last_checked", locale: locale, relative)
     }
 
     private func alertTitle(for alert: LaunchAtLoginAlert?) -> String {
         switch alert {
-        case .registrationFailed: String(localized: "settings.launch_alert.failed.title")
-        case .requiresApproval:   String(localized: "settings.launch_alert.approval.title")
+        case .changeFailed:       AppLocalization.string("settings.launch_alert.failed.title", locale: locale)
+        case .requiresApproval:   AppLocalization.string("settings.launch_alert.approval.title", locale: locale)
         case .none:               ""
         }
     }

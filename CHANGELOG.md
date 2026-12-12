@@ -1,5 +1,37 @@
 # Changelog
 
+## [2026-12-12] — Composed texts and errors follow the app language
+
+**Type:** bugfix
+
+### Changes
+- **Texts built in code follow the language picked in Settings**, not the macOS one: duplicate and import name suffixes, record validation and import errors, write, system component and installer errors, launch-at-login alert titles and messages, the profile deletion title, read-only and menu bar tooltips, open and save panel titles. A new `AppLocalization` looks keys up in the `.lproj` bundle of the chosen language (`String(localized:)` ignores it); views pass their `\.locale` so they refresh on a language change.
+- **Every error message comes from the string catalog.** `HostsFileError` (was hardcoded Italian) and `HostFlowClientError.connectionFailed` (was English) have catalog keys; errors replied by the system component are mapped by code to the `error.helper.*` texts, so the daemon's English texts only reach its logs. The helper error domain moved to `HostFlowHelperConstants` with the same value, so the installed helper keeps working.
+- **"CDHash" removed** from the component's error texts, in the daemon and in the catalog ("authorization manifest").
+- **Launch at login failures tell enabling from disabling**: a refused removal now says "Could not disable launch at login: <reason>".
+- **Untranslated entries fixed**: the `127.0.0.1` / `example.local` placeholders are verbatim text and left the catalog; the UTType description "Host Flow Record" has an Italian translation; the Italian launch-at-login texts use the macOS names ("Impostazioni di Sistema → Generali → Elementi login").
+- Scenarios checked with a throwaway harness compiled inside a copy of the Debug bundle and run with English, Italian and System preferences over an English or Italian macOS; the UI labels themselves were not driven, since their code did not change.
+- Left open (code review): an error alert already on screen keeps the language it was created in; with System, composed texts follow the macOS locale's language like the SwiftUI labels, which can differ from the bundle's language in unusual per-app language setups; the root install script puts bundle paths in double quotes (pre-existing, now a known defect); the inactive restore and profile names with a newline stay open as known defects.
+
+### Files modified
+- `HostFlow/Helpers/AppLocalization.swift` — new: catalog lookup in the chosen language
+- `HostFlow/Stores/AppSettings.swift` — `PreferredLanguage.saved`; `LaunchAtLoginAlert.changeFailed(enabling:reason:)` and its message
+- `HostFlow/Stores/ProfileStore.swift` — name suffixes and seeded names through `AppLocalization`
+- `HostFlow/Helpers/HostsFileManager.swift` — `HostsFileError` texts from the catalog
+- `HostFlow/Helpers/HostsXPCClient.swift` — `connectionFailed` from the catalog, `HelperReplyError` mapping of component errors
+- `HostFlow/Helpers/HostValidator.swift`, `HostFlow/Helpers/ImportJSONService.swift`, `HostFlow/Helpers/ImportService.swift`, `HostFlow/Helpers/HelperInstaller.swift` — error texts through `AppLocalization`
+- `HostFlow/Shared/HostFlowHelperProtocol.swift` — shared helper error domain
+- `HostFlow/Helper/HelperError.swift` — shared domain, "CDHash" dropped from the log texts
+- `HostFlow/Views/Sidebar/SidebarView.swift`, `HostFlow/Views/Sidebar/AddProfileSheet.swift`, `HostFlow/Views/Settings/SettingsView.swift`, `HostFlow/Views/Settings/ImportJSONSheet.swift`, `HostFlow/Views/Settings/ImportProfileSheet.swift`, `HostFlow/Views/Settings/JSONFormatHelpButton.swift`, `HostFlow/Views/ProfileDetail/ProfileDetailView.swift`, `HostFlow/Views/MenuBar/MenuBarView.swift`, `HostFlow/Views/Onboarding/FirstRunOnboardingSheet.swift`, `HostFlow/Views/Onboarding/FirstRunWelcomeView.swift`, `HostFlow/Views/Onboarding/FirstRunPreviewView.swift` — composed strings through `AppLocalization` with the environment locale
+- `HostFlow/Views/ProfileDetail/AddRecordSheet.swift`, `HostFlow/Views/ProfileDetail/EditRecordSheet.swift` — verbatim placeholders
+- `HostFlow/Resources/Localizable.xcstrings` — new `error.hosts.*`, `error.client.connection_failed`, `settings.launch_alert.disable_failed.message`; "CDHash" texts and Italian launch-at-login texts fixed; empty placeholder entries removed
+- `HostFlow/Resources/InfoPlist.xcstrings` — "Host Flow Record" translated
+- `HostFlow/HostFlow.xcodeproj/project.pbxproj` — regenerated with the new file
+- `docs/capabilities/app-settings.md` — App language, failure of the login item change
+- `docs/capabilities/hosts-file-sync.md` — write error alert in the app language
+- `docs/architecture.md` — localization, helper error mapping, Helpers module
+- `docs/conventions.md` — rules for composed strings and verbatim example values
+
 ## [2026-12-12] — Launch and quit work no longer tied to the main window
 
 **Type:** bugfix

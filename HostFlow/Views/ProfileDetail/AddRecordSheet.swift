@@ -26,10 +26,10 @@ struct AddRecordSheet: View {
                 .font(.headline)
 
             Form {
-                TextField("record.field.ip.label", text: $ip, prompt: Text("127.0.0.1"))
+                TextField("record.field.ip.label", text: $ip, prompt: Text(verbatim: "127.0.0.1"))
                     .fontDesign(.monospaced)
                     .focused($focusedField, equals: .ip)
-                TextField("record.field.hostname.label", text: $hostname, prompt: Text("example.local"))
+                TextField("record.field.hostname.label", text: $hostname, prompt: Text(verbatim: "example.local"))
                     .fontDesign(.monospaced)
                     .focused($focusedField, equals: .hostname)
             }

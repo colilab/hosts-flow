@@ -7,9 +7,9 @@ enum ImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .readFailed(let reason):
-            return String(format: String(localized: "error.import.read_failed"), reason)
+            return AppLocalization.format("error.import.read_failed", reason)
         case .noValidRecords:
-            return String(localized: "error.import.no_valid_records")
+            return AppLocalization.string("error.import.no_valid_records")
         }
     }
 }

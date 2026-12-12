@@ -4,6 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 struct ProfileDetailView: View {
+    @Environment(\.locale) private var locale
 
     @Bindable var profile: Profile
     @Environment(\.modelContext) private var context
@@ -133,7 +134,7 @@ struct ProfileDetailView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
             .disabled(profile.isReadOnly)
-            .help(profile.isReadOnly ? String(localized: "profile.detail.readonly.help") : "")
+            .help(profile.isReadOnly ? AppLocalization.string("profile.detail.readonly.help", locale: locale) : "")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -149,7 +150,7 @@ struct ProfileDetailView: View {
     private func saveToFile() {
         let text = HostsFileManager.shared.formatProfile(profile)
         let panel = NSSavePanel()
-        panel.title = String(localized: "profile.detail.export.save.panel.title")
+        panel.title = AppLocalization.string("profile.detail.export.save.panel.title", locale: locale)
         panel.allowedContentTypes = [.plainText]
         panel.nameFieldStringValue = defaultExportFilename
         panel.begin { response in

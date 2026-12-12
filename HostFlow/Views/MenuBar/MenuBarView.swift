@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct MenuBarLabel: View {
+    @Environment(\.locale) private var locale
 
     @Query(filter: #Predicate<Profile> { $0.isActive && !$0.isReadOnly })
     private var activeProfiles: [Profile]
@@ -37,10 +38,10 @@ struct MenuBarLabel: View {
 
     private var tooltip: String {
         if store.hasWriteFailure {
-            return String(localized: "menubar.tooltip.error")
+            return AppLocalization.string("menubar.tooltip.error", locale: locale)
         }
-        return String.localizedStringWithFormat(
-            NSLocalizedString("menubar.tooltip.active", comment: ""),
+        return AppLocalization.format(
+            "menubar.tooltip.active", locale: locale,
             activeProfiles.count
         )
     }

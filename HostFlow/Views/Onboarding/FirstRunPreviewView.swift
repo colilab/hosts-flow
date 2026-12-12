@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FirstRunPreviewView: View {
+    @Environment(\.locale) private var locale
 
     let customs: [ParsedHostRecord]
     let systemEntries: [ParsedHostRecord]
@@ -54,8 +55,8 @@ struct FirstRunPreviewView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(String(
-                    format: String(localized: "onboarding.first_run.preview.customs.title"),
+                Text(AppLocalization.format(
+                    "onboarding.first_run.preview.customs.title", locale: locale,
                     customs.count
                 ))
                 .font(.headline)

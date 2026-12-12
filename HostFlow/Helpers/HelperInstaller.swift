@@ -9,13 +9,13 @@ enum HelperInstallerError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .bundleResourceMissing(let path):
-            return String(format: String(localized: "error.installer.bundle_missing"), path)
+            return AppLocalization.format("error.installer.bundle_missing", path)
         case .authorizationFailed(let status):
-            return String(format: String(localized: "error.installer.authorization_failed"), Int(status))
+            return AppLocalization.format("error.installer.authorization_failed", Int(status))
         case .scriptFailed(let code, let stderr):
             let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             let suffix = trimmed.isEmpty ? "" : ": \(trimmed)"
-            return String(format: String(localized: "error.installer.script_failed"), Int(code), suffix)
+            return AppLocalization.format("error.installer.script_failed", Int(code), suffix)
         }
     }
 }

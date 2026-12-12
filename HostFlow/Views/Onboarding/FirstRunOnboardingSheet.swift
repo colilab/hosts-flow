@@ -14,6 +14,7 @@ enum FirstRunOnboardingOutcome {
 }
 
 struct FirstRunOnboardingSheet: View {
+    @Environment(\.locale) private var locale
 
     let hosts: ClassifiedHosts
     let onComplete: (FirstRunOnboardingOutcome) -> Void
@@ -35,7 +36,7 @@ struct FirstRunOnboardingSheet: View {
                 FirstRunWelcomeView(
                     customCount: hosts.custom.count,
                     onContinue: {
-                        profileName = String(localized: "onboarding.first_run.profile.imported.default_name")
+                        profileName = AppLocalization.string("onboarding.first_run.profile.imported.default_name", locale: locale)
                         step = .preview
                     },
                     onImportJSON: { startImportJSON() },
@@ -100,7 +101,7 @@ struct FirstRunOnboardingSheet: View {
 
     private func startImportJSON() {
         let panel = NSOpenPanel()
-        panel.title = String(localized: "settings.advanced.import.json.panel.title")
+        panel.title = AppLocalization.string("settings.advanced.import.json.panel.title", locale: locale)
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false

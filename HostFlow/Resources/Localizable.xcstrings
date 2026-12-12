@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "127.0.0.1" : {
-
-    },
     "common.button.activate" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -313,13 +310,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CDHash manifest signature is invalid."
+            "value" : "The authorization manifest signature is invalid."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Firma del manifest CDHash non valida."
+            "value" : "La firma del manifest di autorizzazione non è valida."
           }
         }
       }
@@ -330,13 +327,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CDHash manifest is missing from the app bundle."
+            "value" : "The authorization manifest is missing from the app bundle."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il manifest CDHash è mancante dal bundle dell'app."
+            "value" : "Il manifest di autorizzazione manca dal bundle dell'app."
           }
         }
       }
@@ -561,9 +558,6 @@
           }
         }
       }
-    },
-    "example.local" : {
-
     },
     "helper.status.error" : {
       "localizations" : {
@@ -2367,7 +2361,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Approvazione richiesta in System Settings → General → Login Items."
+            "value" : "Approvazione richiesta in Impostazioni di Sistema → Generali → Elementi login."
           }
         }
       }
@@ -2401,7 +2395,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile attivare avvio automatico: %@"
+            "value" : "Impossibile attivare l'avvio automatico: %@"
           }
         }
       }
@@ -2435,7 +2429,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri System Settings"
+            "value" : "Apri Impostazioni di Sistema"
           }
         }
       }
@@ -2841,6 +2835,36 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Continue" } },
         "it" : { "stringUnit" : { "state" : "translated", "value" : "Continua" } }
+      }
+    },
+    "error.client.connection_failed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not connect to the system component." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impossibile connettersi al componente di sistema." } }
+      }
+    },
+    "error.hosts.not_readable" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not read /etc/hosts." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impossibile leggere /etc/hosts." } }
+      }
+    },
+    "error.hosts.malformed_block" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Malformed /etc/hosts block (marker missing or out of order)." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Blocco /etc/hosts malformato (marker mancante o in ordine errato)." } }
+      }
+    },
+    "error.hosts.encoding_failed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invalid /etc/hosts encoding (UTF-8 expected)." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Encoding di /etc/hosts non valido (atteso UTF-8)." } }
+      }
+    },
+    "settings.launch_alert.disable_failed.message" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Could not disable launch at login: %@" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impossibile disattivare l'avvio automatico: %@" } }
       }
     }
   },

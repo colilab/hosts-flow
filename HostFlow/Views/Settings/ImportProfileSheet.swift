@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ImportProfileSheet: View {
+    @Environment(\.locale) private var locale
 
     let suggestedName: String
     let records: [ParsedHostRecord]
@@ -28,10 +29,10 @@ struct ImportProfileSheet: View {
         guard !trimmed.isEmpty else { return nil }
         let normalized = existingNames.map { $0.lowercased() }
         if normalized.contains(trimmed.lowercased()) {
-            return String(localized: "profile.add.error.duplicate")
+            return AppLocalization.string("profile.add.error.duplicate", locale: locale)
         }
         if HostsFileManager.profileNameCollidesWithMarker(trimmed) {
-            return String(localized: "profile.name.error.reserved")
+            return AppLocalization.string("profile.name.error.reserved", locale: locale)
         }
         return nil
     }
@@ -57,8 +58,8 @@ struct ImportProfileSheet: View {
                 }
             }
 
-            Text(String.localizedStringWithFormat(
-                NSLocalizedString("import.records.count", comment: ""),
+            Text(AppLocalization.format(
+                "import.records.count", locale: locale,
                 records.count
             ))
             .font(.caption)

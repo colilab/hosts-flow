@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AddProfileSheet: View {
+    @Environment(\.locale) private var locale
 
     let existingNames: [String]
     let onCreate: (String) -> Void
@@ -17,10 +18,10 @@ struct AddProfileSheet: View {
         if trimmed.isEmpty { return nil }
         let normalized = existingNames.map { $0.lowercased() }
         if normalized.contains(trimmed.lowercased()) {
-            return String(localized: "profile.add.error.duplicate")
+            return AppLocalization.string("profile.add.error.duplicate", locale: locale)
         }
         if HostsFileManager.profileNameCollidesWithMarker(trimmed) {
-            return String(localized: "profile.name.error.reserved")
+            return AppLocalization.string("profile.name.error.reserved", locale: locale)
         }
         return nil
     }

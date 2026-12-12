@@ -89,11 +89,11 @@ final class ProfileStore {
 
     private func uniqueDuplicateName(base: String, among existing: [String]) -> String {
         let lowered = Set(existing.map { $0.lowercased() })
-        var candidate = String(format: String(localized: "profile.duplicate.suffix"), base)
+        var candidate = AppLocalization.format("profile.duplicate.suffix", base)
         if !lowered.contains(candidate.lowercased()) { return candidate }
         var i = 2
         while true {
-            candidate = String(format: String(localized: "profile.duplicate.suffix_numbered"), base, i)
+            candidate = AppLocalization.format("profile.duplicate.suffix_numbered", base, i)
             if !lowered.contains(candidate.lowercased()) { return candidate }
             i += 1
         }
@@ -158,14 +158,14 @@ final class ProfileStore {
             taken.insert(name.lowercased())
             return name
         }
-        let candidate = String(format: String(localized: "profile.import.suffix"), name)
+        let candidate = AppLocalization.format("profile.import.suffix", name)
         if !taken.contains(candidate.lowercased()) {
             taken.insert(candidate.lowercased())
             return candidate
         }
         var i = 2
         while true {
-            let next = String(format: String(localized: "profile.import.suffix_numbered"), name, i)
+            let next = AppLocalization.format("profile.import.suffix_numbered", name, i)
             if !taken.contains(next.lowercased()) {
                 taken.insert(next.lowercased())
                 return next
@@ -189,7 +189,7 @@ final class ProfileStore {
     func completeOnboardingImporting(customs: [ParsedHostRecord], profileName: String, context: ModelContext) {
         let trimmed = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmed.isEmpty
-            ? String(localized: "onboarding.first_run.profile.imported.default_name")
+            ? AppLocalization.string("onboarding.first_run.profile.imported.default_name")
             : trimmed
 
         let profile = addProfile(name: resolvedName, context: context)
@@ -300,7 +300,7 @@ final class ProfileStore {
         let count = (try? context.fetchCount(FetchDescriptor<Profile>())) ?? 0
         guard count == 0 else { return }
 
-        let profile = Profile(name: String(localized: "profile.seed.default.name"), order: 0, isReadOnly: true)
+        let profile = Profile(name: AppLocalization.string("profile.seed.default.name"), order: 0, isReadOnly: true)
         profile.isActive = true
         context.insert(profile)
 

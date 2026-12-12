@@ -9,10 +9,10 @@ enum ValidationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .emptyIP: String(localized: "error.validation.ip_empty")
-        case .invalidIP: String(localized: "error.validation.ip_invalid")
-        case .emptyHostname: String(localized: "error.validation.hostname_empty")
-        case .invalidHostname: String(localized: "error.validation.hostname_invalid")
+        case .emptyIP: AppLocalization.string("error.validation.ip_empty")
+        case .invalidIP: AppLocalization.string("error.validation.ip_invalid")
+        case .emptyHostname: AppLocalization.string("error.validation.hostname_empty")
+        case .invalidHostname: AppLocalization.string("error.validation.hostname_invalid")
         }
     }
 }

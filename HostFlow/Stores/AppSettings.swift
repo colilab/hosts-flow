@@ -41,17 +41,30 @@ enum PreferredLanguage: String, CaseIterable, Identifiable {
         case .it:     Locale(identifier: "it")
         }
     }
+
+    /// The choice saved under the `preferredLanguage` preference, System when none is saved.
+    static var saved: PreferredLanguage {
+        UserDefaults.standard.string(forKey: "preferredLanguage").flatMap(PreferredLanguage.init(rawValue:)) ?? .system
+    }
 }
 
 enum LaunchAtLoginAlert: Identifiable, Equatable {
-    case registrationFailed(String)
+    /// macOS refused the change: `enabling` tells turning on from turning off, `reason` is the text macOS gives.
+    case changeFailed(enabling: Bool, reason: String)
     case requiresApproval
 
     var id: String {
         switch self {
-        case .registrationFailed: "registrationFailed"
+        case .changeFailed: "changeFailed"
         case .requiresApproval:   "requiresApproval"
         }
+    }
+
+    /// The message of a refused change, in the app language; nil for the approval alert.
+    func failureMessage(locale: Locale? = nil) -> String? {
+        guard case .changeFailed(let enabling, let reason) = self else { return nil }
+        let key = enabling ? "settings.launch_alert.failed.message" : "settings.launch_alert.disable_failed.message"
+        return AppLocalization.format(key, locale: locale, reason)
     }
 }
 
@@ -90,10 +103,7 @@ final class AppSettings {
            let mode = AppearanceMode(rawValue: raw) {
             appearanceMode = mode
         }
-        if let raw = UserDefaults.standard.string(forKey: "preferredLanguage"),
-           let lang = PreferredLanguage(rawValue: raw) {
-            preferredLanguage = lang
-        }
+        preferredLanguage = PreferredLanguage.saved
         syncLaunchAtLoginFromSystem()
     }
 
@@ -114,7 +124,7 @@ final class AppSettings {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            launchAtLoginAlert = .registrationFailed(error.localizedDescription)
+            launchAtLoginAlert = .changeFailed(enabling: launchAtLogin, reason: error.localizedDescription)
         }
         syncLaunchAtLoginFromSystem()
     }

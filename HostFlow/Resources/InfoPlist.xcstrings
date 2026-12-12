@@ -36,7 +36,20 @@
       }
     },
     "Host Flow Record" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host Flow Record"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record di Host Flow"
+          }
+        }
+      }
     },
     "NSHumanReadableCopyright" : {
       "extractionState" : "manual",

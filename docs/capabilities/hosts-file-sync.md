@@ -164,7 +164,7 @@ While a write of /etc/hosts is in progress, the bottom bar of the sidebar SHALL 
 
 ### Requirement: Write error alert
 
-When a write of /etc/hosts fails, Host Flow SHALL show an alert titled "Failed to write /etc/hosts" whose message is the error's description, with the buttons Retry and Cancel. Retry SHALL dismiss the alert and write again at once, without the 500 ms wait; Cancel SHALL dismiss it without writing. Until the alert is dismissed the menu bar icon also signals the error ([menu-bar](menu-bar.md)).
+When a write of /etc/hosts fails, Host Flow SHALL show an alert titled "Failed to write /etc/hosts" whose message is the error's description in the app language, with the buttons Retry and Cancel. Retry SHALL dismiss the alert and write again at once, without the 500 ms wait; Cancel SHALL dismiss it without writing. Until the alert is dismissed the menu bar icon also signals the error ([menu-bar](menu-bar.md)).
 
 #### Scenario: Retry
 
@@ -183,7 +183,20 @@ When a write of /etc/hosts fails, Host Flow SHALL show an alert titled "Failed t
 - **GIVEN** the app language is English
 - **AND** /etc/hosts cannot be read
 - **WHEN** Host Flow attempts a write
-- **THEN** the alert message is the Italian text "Impossibile leggere /etc/hosts."
+- **THEN** the alert message is "Could not read /etc/hosts."
+
+#### Scenario: Unreadable /etc/hosts in Italian
+
+- **GIVEN** the app language is Italian
+- **AND** /etc/hosts cannot be read
+- **WHEN** Host Flow attempts a write
+- **THEN** the alert message is "Impossibile leggere /etc/hosts."
+
+#### Scenario: Write failed in the system component
+
+- **GIVEN** the app language is Italian
+- **WHEN** the system component answers a write with its own failed-write error
+- **THEN** the alert message is "Scrittura di /etc/hosts non riuscita."
 
 ### Requirement: Write at launch
 

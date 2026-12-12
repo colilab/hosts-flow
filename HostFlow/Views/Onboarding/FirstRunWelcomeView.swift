@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FirstRunWelcomeView: View {
+    @Environment(\.locale) private var locale
 
     let customCount: Int
     let onContinue: () -> Void
@@ -28,8 +29,8 @@ struct FirstRunWelcomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("onboarding.first_run.welcome.found.title")
                     .font(.headline)
-                Text(String(
-                    format: String(localized: "onboarding.first_run.welcome.found.count"),
+                Text(AppLocalization.format(
+                    "onboarding.first_run.welcome.found.count", locale: locale,
                     customCount
                 ))
                 .foregroundStyle(.secondary)

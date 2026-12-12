@@ -13,9 +13,9 @@ enum HostsFileError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notReadable: "Impossibile leggere /etc/hosts."
-        case .malformedBlock: "Blocco /etc/hosts malformato (marker mancante o in ordine errato)."
-        case .encodingFailed: "Encoding di /etc/hosts non valido (atteso UTF-8)."
+        case .notReadable: AppLocalization.string("error.hosts.not_readable")
+        case .malformedBlock: AppLocalization.string("error.hosts.malformed_block")
+        case .encodingFailed: AppLocalization.string("error.hosts.encoding_failed")
         }
     }
 }

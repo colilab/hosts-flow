@@ -60,6 +60,10 @@ final class HostsXPCClient {
            nsError.code == NSXPCConnectionInvalid || nsError.code == NSXPCConnectionInterrupted {
             return HostFlowClientError.connectionFailed
         }
+        if nsError.domain == HostFlowHelperConstants.errorDomain,
+           let helperError = HelperReplyError(rawValue: nsError.code) {
+            return helperError
+        }
         return error
     }
 
@@ -116,10 +120,28 @@ enum HostFlowClientError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .connectionFailed: "Could not connect to the privileged helper."
+        case .connectionFailed: AppLocalization.string("error.client.connection_failed")
         case .helperNotInstalled: "The privileged helper is not installed."
-        case .refused: String(localized: "error.client.refused")
-        case .timedOut: String(localized: "error.client.timeout")
+        case .refused: AppLocalization.string("error.client.refused")
+        case .timedOut: AppLocalization.string("error.client.timeout")
+        }
+    }
+}
+
+/// An error the helper replied with, by the code of the daemon's `HelperError`: the daemon's own text
+/// is English and lives outside the catalog, so the app shows its catalog text instead.
+enum HelperReplyError: Int, LocalizedError {
+    case unauthorizedCaller = 1
+    case manifestMissing = 2
+    case manifestInvalid = 3
+    case writeFailed = 4
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorizedCaller: AppLocalization.string("error.helper.unauthorized")
+        case .manifestMissing: AppLocalization.string("error.helper.manifest_missing")
+        case .manifestInvalid: AppLocalization.string("error.helper.manifest_invalid")
+        case .writeFailed: AppLocalization.string("error.helper.write_failed")
         }
     }
 }

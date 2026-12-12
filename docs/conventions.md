@@ -16,6 +16,8 @@
 ## Localization
 
 - **Every user-facing string of the app is a dot-notation key (`profile.detail.toggle.active`) in `HostFlow/Resources/Localizable.xcstrings` with a real `en` (source) and `it` translation, and every Info.plist text goes in `HostFlow/Resources/InfoPlist.xcstrings`** — the app ships in English and Italian with a language picker in Settings, so a literal string shows up untranslated.
+- **A string composed in code is resolved with `AppLocalization.string` / `AppLocalization.format` (in a view, passing `@Environment(\.locale)`), never with `String(localized:)` or `NSLocalizedString`** — those follow the language of macOS and ignore the language picked in Settings.
+- **An example value that is the same in every language (an IP, a hostname placeholder) is `Text(verbatim:)`** — a literal passed to `Text` becomes a catalog key with nothing to translate.
 
 ## Writing /etc/hosts
 

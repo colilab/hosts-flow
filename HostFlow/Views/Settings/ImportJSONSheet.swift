@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ImportJSONSheet: View {
+    @Environment(\.locale) private var locale
 
     let result: ImportJSONResult
     let userProfileCount: Int
@@ -16,8 +17,8 @@ struct ImportJSONSheet: View {
                 .font(.headline)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(String.localizedStringWithFormat(
-                    NSLocalizedString("import.json.count", comment: ""),
+                Text(AppLocalization.format(
+                    "import.json.count", locale: locale,
                     result.profileCount,
                     result.recordCount
                 ))
@@ -26,8 +27,8 @@ struct ImportJSONSheet: View {
 
                 if result.skippedRecordCount > 0 {
                     Label(
-                        String.localizedStringWithFormat(
-                            NSLocalizedString("import.json.skipped", comment: ""),
+                        AppLocalization.format(
+                            "import.json.skipped", locale: locale,
                             result.skippedRecordCount
                         ),
                         systemImage: "exclamationmark.triangle.fill"
@@ -68,8 +69,8 @@ struct ImportJSONSheet: View {
                 dismiss()
             }
         } message: {
-            Text(String.localizedStringWithFormat(
-                NSLocalizedString("import.json.replace.confirm.message", comment: ""),
+            Text(AppLocalization.format(
+                "import.json.replace.confirm.message", locale: locale,
                 userProfileCount
             ))
         }

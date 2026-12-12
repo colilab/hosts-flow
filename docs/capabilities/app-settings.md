@@ -64,7 +64,7 @@ When macOS registers the login item but requires the user's approval, Host Flow 
 
 ### Requirement: Failure of the login item change
 
-When macOS refuses to register or to remove the login item, Host Flow SHALL show an alert titled "Error" with the message "Could not enable launch at login: <reason>", where the reason is the one macOS gives, and an OK button. After the failure the switch MUST show the state macOS reports. The message names enabling in both directions, removal included.
+When macOS refuses to register the login item, Host Flow SHALL show an alert titled "Error" with the message "Could not enable launch at login: <reason>"; when macOS refuses to remove it, the message SHALL be "Could not disable launch at login: <reason>". The reason is the one macOS gives and the alert has an OK button; title and message follow the app language. After the failure the switch MUST show the state macOS reports.
 
 #### Scenario: Registration refused
 
@@ -77,12 +77,12 @@ When macOS refuses to register or to remove the login item, Host Flow SHALL show
 
 - **GIVEN** Host Flow is a login item
 - **WHEN** the user turns "Launch at login" off and macOS refuses the removal
-- **THEN** the alert shows "Could not enable launch at login:" followed by the reason from macOS
+- **THEN** the alert shows "Could not disable launch at login:" followed by the reason from macOS
 - **AND** the switch shows "Launch at login" on
 
 ### Requirement: App language
 
-The "App language" picker SHALL offer System, English and Italian, with System as the default. The choice MUST be saved under the preference key `preferredLanguage` and restored at the next launch. It SHALL apply right away to the main window, the menu bar menu and the Settings window; System follows the language of macOS. Texts that Host Flow composes as plain strings rather than as interface labels SHALL follow the language of macOS whatever the choice: among them the "(copy)" suffix given to a duplicated profile, the error messages of record validation and of imports, the titles of the launch-at-login alerts, the title of the profile deletion confirmation and the tooltips of read-only items and of the menu bar icon.
+The "App language" picker SHALL offer System, English and Italian, with System as the default. The choice MUST be saved under the preference key `preferredLanguage` and restored at the next launch. It SHALL apply right away to the main window, the menu bar menu and the Settings window; System follows the language of macOS. Texts that Host Flow composes in code rather than as interface labels SHALL follow the chosen language too: among them the suffix given to a duplicated or imported profile, the error messages of record validation, of imports, of /etc/hosts writes, of the system component and of its installation, the titles and messages of the launch-at-login alerts, the title of the profile deletion confirmation, the tooltips of read-only items and of the menu bar icon and the titles of the open and save panels. The reason of an error that macOS itself gives stays in the language of macOS.
 
 #### Scenario: Choosing Italian
 
@@ -97,28 +97,33 @@ The "App language" picker SHALL offer System, English and Italian, with System a
 - **THEN** "App language" still shows English
 - **AND** the interface is in English
 
-#### Scenario: Duplicate suffix follows macOS
+#### Scenario: Duplicate suffix in the chosen language
 
 - **GIVEN** macOS is in English
 - **AND** the user picked Italian in "App language"
 - **WHEN** the user duplicates a profile
-- **THEN** the new profile is named with the English "(copy)" suffix, not the Italian "(copia)"
+- **THEN** the new profile takes the Italian suffix "(copia)"
 
-#### Scenario: Validation error follows macOS
+#### Scenario: Validation error in the chosen language
 
 - **GIVEN** macOS is in English
 - **AND** the user picked Italian in "App language"
 - **WHEN** the user types an invalid IP address in the sheet that adds a record
-- **THEN** the sheet labels are in Italian
-- **AND** the validation error message is in English
+- **THEN** the sheet labels and the validation error message are in Italian
 
-#### Scenario: Launch at login alert title follows macOS
+#### Scenario: Launch at login alert title in the chosen language
 
 - **GIVEN** macOS is in English
 - **AND** the user picked Italian in "App language"
 - **WHEN** the "Approval required" alert appears
-- **THEN** its title is in English
-- **AND** its message and its buttons are in Italian
+- **THEN** its title, message and buttons are in Italian, with the title "Approvazione richiesta"
+
+#### Scenario: System follows macOS in composed texts too
+
+- **GIVEN** macOS is in Italian
+- **AND** the user picked System in "App language"
+- **WHEN** the user duplicates a profile
+- **THEN** the new profile takes the Italian suffix "(copia)"
 
 ### Requirement: Theme
 

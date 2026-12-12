@@ -9,11 +9,11 @@ enum ImportJSONError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .readFailed(let reason):
-            return String(format: String(localized: "error.import.read_failed"), reason)
+            return AppLocalization.format("error.import.read_failed", reason)
         case .invalidFormat:
-            return String(localized: "error.import.json.invalid")
+            return AppLocalization.string("error.import.json.invalid")
         case .unsupportedVersion(let found, let max):
-            return String(format: String(localized: "error.import.json.unsupported_version"), found, max)
+            return AppLocalization.format("error.import.json.unsupported_version", found, max)
         }
     }
 }

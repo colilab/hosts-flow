@@ -20,6 +20,7 @@ private let sampleJSON = """
 """
 
 struct JSONFormatHelpButton: View {
+    @Environment(\.locale) private var locale
 
     @State private var isShowing = false
     @State private var saveError: String?
@@ -87,7 +88,7 @@ struct JSONFormatHelpButton: View {
 
     private func downloadSample() {
         let panel = NSSavePanel()
-        panel.title = String(localized: "json_format.help.save_panel.title")
+        panel.title = AppLocalization.string("json_format.help.save_panel.title", locale: locale)
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = sampleFilename
         panel.begin { response in

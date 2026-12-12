@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct SidebarView: View {
+    @Environment(\.locale) private var locale
 
     @Binding var selectedProfile: Profile?
     @Environment(\.modelContext) private var context
@@ -97,7 +98,7 @@ struct SidebarView: View {
             }
         }
         .confirmationDialog(
-            profileToDelete.map { String(format: String(localized: "sidebar.delete.title"), $0.name) } ?? "",
+            profileToDelete.map { AppLocalization.format("sidebar.delete.title", locale: locale, $0.name) } ?? "",
             isPresented: Binding(
                 get: { profileToDelete != nil },
                 set: { if !$0 { profileToDelete = nil } }
@@ -127,6 +128,7 @@ struct SidebarView: View {
 }
 
 private struct ProfileRowView: View {
+    @Environment(\.locale) private var locale
 
     @Bindable var profile: Profile
     let isEditing: Bool
@@ -181,7 +183,7 @@ private struct ProfileRowView: View {
             RoundedRectangle(cornerRadius: 4)
                 .fill(Color.accentColor.opacity(isDropTargeted ? 0.2 : 0))
         )
-        .help(profile.isReadOnly ? String(localized: "sidebar.profile.readonly.help") : "")
+        .help(profile.isReadOnly ? AppLocalization.string("sidebar.profile.readonly.help", locale: locale) : "")
         .onChange(of: isEditing) { _, editing in
             if editing {
                 draftName = profile.name
