@@ -15,13 +15,27 @@ struct ImportJSONSheet: View {
             Text("import.json.sheet.title")
                 .font(.headline)
 
-            Text(String.localizedStringWithFormat(
-                NSLocalizedString("import.json.count", comment: ""),
-                result.profileCount,
-                result.recordCount
-            ))
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(String.localizedStringWithFormat(
+                    NSLocalizedString("import.json.count", comment: ""),
+                    result.profileCount,
+                    result.recordCount
+                ))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+                if result.skippedRecordCount > 0 {
+                    Label(
+                        String.localizedStringWithFormat(
+                            NSLocalizedString("import.json.skipped", comment: ""),
+                            result.skippedRecordCount
+                        ),
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                }
+            }
 
             Picker("import.json.mode.label", selection: $mode) {
                 ForEach(ImportMode.allCases) { option in

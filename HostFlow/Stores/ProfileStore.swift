@@ -98,9 +98,12 @@ final class ProfileStore {
     }
 
     func applyImport(_ payload: ExportPayload, mode: ImportMode, context: ModelContext) {
+        // Imported profiles arrive inactive, so only a Replace that deletes an active profile changes the block.
+        var deletedActiveProfile = false
         if mode == .replace {
             let descriptor = FetchDescriptor<Profile>(predicate: #Predicate { $0.isReadOnly == false })
             for profile in (try? context.fetch(descriptor)) ?? [] {
+                deletedActiveProfile = deletedActiveProfile || profile.isActive
                 context.delete(profile)
             }
         }
@@ -120,6 +123,9 @@ final class ProfileStore {
             }
         }
         try? context.save()
+        if deletedActiveProfile {
+            scheduleWrite(context: context)
+        }
     }
 
     private func uniqueImportName(_ name: String, taken: inout Set<String>) -> String {

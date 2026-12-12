@@ -1,5 +1,35 @@
 # Changelog
 
+## [2026-12-12] — Validate JSON imports and rewrite /etc/hosts after Replace
+
+**Type:** bugfix
+
+### Context
+A JSON archive was imported as it was. An invalid IP, or a hostname or profile name containing a line break, reached the managed block of `/etc/hosts` once the profile was activated. That could add arbitrary lines or break the block markers. A Replace import deleted active profiles without rewriting the block, which kept their lines. The import sheet also said "1 profiles".
+
+### Changes
+- On decode, record IPs and hostnames are trimmed and checked with the same rules as a record added by hand; invalid records are dropped and counted. A profile left without records is still imported, empty.
+- Profile names lose line breaks and other control characters, which become spaces, and are trimmed. A name left empty, or one whose `# --- <name> ---` header would equal a block marker ("Host Flow End", "Host Flow Start", case-insensitive), makes the archive invalid ("Invalid JSON file.").
+- The same validation applies to the first-run wizard import and to the automatic restore from backups; the restore now logs how many invalid records it dropped.
+- The import sheet shows the counts in the correct singular or plural form and, only when records are dropped, an orange warning line with their number. The Replace confirmation also uses singular or plural.
+- A Replace that deletes at least one active user profile now schedules a rewrite of `/etc/hosts`; Merge, and a Replace that deletes no active profile, still do not write.
+- Review findings:
+  - **Fixed:** the marker-name collision, and the missing log line on restore.
+  - **Left open:** a profile name emptied by an earlier import makes the backups that contain it unreadable for the restore.
+  - **Left open:** the add, rename, duplicate, hosts-file import and first-run paths still accept a name that mimics a marker.
+  - **Not reproduced:** a hostname with a trailing line break passing the regex. Swift rejects it.
+- **Known limit:** invalid records and names stored by earlier imports are not filtered when the block is written.
+
+### Files modified
+- `HostFlow/Helpers/ImportJSONService.swift` — archive validation and cleaning on decode, `skippedRecordCount` in the result
+- `HostFlow/Helpers/HostsFileManager.swift` — `profileNameCollidesWithMarker`
+- `HostFlow/Helpers/ProfileBackupService.swift` — restore log reports dropped records
+- `HostFlow/Stores/ProfileStore.swift` — `applyImport` schedules a write when Replace deletes an active profile
+- `HostFlow/Views/Settings/ImportJSONSheet.swift` — plural counts and dropped-records warning line
+- `HostFlow/Resources/Localizable.xcstrings` — plural variants for `import.json.count` and `import.json.replace.confirm.message`, new `import.json.skipped` (en, it)
+- `docs/capabilities/import-export.md` — validated archive content, import sheet summary, Replace confirmation, when imports write `/etc/hosts`, sample count
+- `docs/architecture.md` — write path after Replace, entry-time validation invariant
+
 ## [2026-12-12] — Dedicated data store and automatic JSON backups of the profiles
 
 **Type:** bugfix

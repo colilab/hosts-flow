@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The user moves profiles in and out of Host Flow as hosts-format text or as a JSON archive. An import only creates profiles, which arrive inactive: what then reaches `/etc/hosts` is described in [hosts-file-sync](hosts-file-sync.md), and the import offered by the first-run wizard in [first-run-onboarding](first-run-onboarding.md).
+The user moves profiles in and out of Host Flow as hosts-format text or as a JSON archive. An import only creates profiles, which arrive inactive and with their records validated: what then reaches `/etc/hosts` is described in [hosts-file-sync](hosts-file-sync.md), and the import offered by the first-run wizard in [first-run-onboarding](first-run-onboarding.md).
 
 ## Requirements
 
@@ -137,7 +137,7 @@ The archive SHALL be an object with `version` and `profiles`; each profile SHALL
 
 ### Requirement: Read a JSON archive for import
 
-Settings → Advanced → "Import…" → "From JSON…" SHALL let the user pick only JSON files; the first-run wizard offers the same import ([first-run-onboarding](first-run-onboarding.md)). A file that cannot be read SHALL show the "Failed to import" alert with "Could not read file: <reason>"; an archive that cannot be decoded, lacks a key or has a `version` below 1 SHALL show it with "Invalid JSON file."; a `version` above the supported one SHALL show it with "Unsupported version: <found> (max supported: 1).". A valid archive SHALL open "Import profiles from JSON" showing "<n> profiles, <m> records" and the mode choice Merge, selected by default, or Replace, each with its description, plus "Cancel", which imports nothing, and "Import". In Settings, a completed import, Merge or Replace, SHALL show "Imported" for 1.5 seconds.
+Settings → Advanced → "Import…" → "From JSON…" SHALL let the user pick only JSON files; the first-run wizard offers the same import ([first-run-onboarding](first-run-onboarding.md)). A file that cannot be read SHALL show the "Failed to import" alert with "Could not read file: <reason>"; an archive that cannot be decoded, lacks a key, has a `version` below 1 or holds a profile name that is empty or mimics a marker of the managed block SHALL show it with "Invalid JSON file."; a `version` above the supported one SHALL show it with "Unsupported version: <found> (max supported: 1).". A valid archive SHALL open "Import profiles from JSON" showing the number of profiles and of records that will be imported, in the singular or the plural as the number requires, and, only when records are dropped, a warning line with their number; then the mode choice Merge, selected by default, or Replace, each with its description, plus "Cancel", which imports nothing, and "Import". In Settings, a completed import, Merge or Replace, SHALL show "Imported" for 1.5 seconds.
 
 #### Scenario: Not an archive
 
@@ -151,10 +151,22 @@ Settings → Advanced → "Import…" → "From JSON…" SHALL let the user pick
 
 #### Scenario: Summary of a valid archive
 
-- **GIVEN** an archive with two profiles holding five records in all
+- **GIVEN** an archive with two profiles holding five valid records in all
 - **WHEN** the user picks it
 - **THEN** the sheet shows "2 profiles, 5 records"
+- **AND** it shows no warning line
 - **AND** Merge is selected
+
+#### Scenario: One profile and one record
+
+- **WHEN** the user picks an archive with one profile holding a single valid record
+- **THEN** the sheet shows "1 profile, 1 record"
+
+#### Scenario: Dropped records in the summary
+
+- **GIVEN** an archive with one profile, three valid records and two invalid ones
+- **WHEN** the user picks it
+- **THEN** the sheet shows "1 profile, 3 records" and the warning line "2 invalid records will be skipped"
 
 ### Requirement: Merge a JSON archive
 
@@ -185,7 +197,7 @@ Merge SHALL add every profile of the archive after the current last profile, in 
 
 ### Requirement: Replace with a JSON archive
 
-Choosing Replace and "Import" SHALL ask "Replace all user profiles?" with "<n> existing profiles will be deleted. This action cannot be undone." and the buttons "Cancel" and "Delete and import"; "Cancel" SHALL return to the import sheet with nothing changed. "Delete and import" SHALL delete every user profile with its records, MUST keep the read-only Default profile, and SHALL add the archive's profiles after Default in the order of the archive's list.
+Choosing Replace and "Import" SHALL ask "Replace all user profiles?" with "<n> existing profile(s) will be deleted. This action cannot be undone.", in the singular or the plural as the number requires, and the buttons "Cancel" and "Delete and import"; "Cancel" SHALL return to the import sheet with nothing changed. "Delete and import" SHALL delete every user profile with its records, MUST keep the read-only Default profile, and SHALL add the archive's profiles after Default in the order of the archive's list.
 
 #### Scenario: Replace confirmed
 
@@ -201,20 +213,62 @@ Choosing Replace and "Import" SHALL ask "Replace all user profiles?" with "<n> e
 - **THEN** the confirmation says "2 existing profiles will be deleted. This action cannot be undone."
 - **AND** the import sheet stays open with no profile changed
 
-### Requirement: Archive content taken as it is
+#### Scenario: A single profile to delete
 
-The JSON import SHALL create profile names, IPs and hostnames exactly as the archive writes them, without the validation applied to a record added by hand ([host-records](host-records.md)) and without removing repeated records, and each record SHALL keep its `isEnabled`.
+- **GIVEN** a single user profile exists
+- **WHEN** the user chooses Replace and clicks "Import"
+- **THEN** the confirmation says "1 existing profile will be deleted. This action cannot be undone."
 
-#### Scenario: Invalid IP accepted
+### Requirement: Archive content validated on import
 
-- **GIVEN** an archive record with `"ip": "not-an-ip"` and `"hostname": "x.local"`
+Reading a JSON archive SHALL remove leading and trailing spaces from the IP address and the hostname of every record, and SHALL drop every record whose IP address or hostname fails the validation applied to a record added by hand ([host-records](host-records.md)). Dropped records MUST NOT enter Host Flow, and the import sheet SHALL show how many they are. A profile left without records SHALL still be imported, empty. In every profile name, line breaks, tabs and every other control character SHALL become a space and leading and trailing spaces SHALL be removed; a name left empty, or whose header line in the managed block would match, ignoring case, a marker of the block (such as "Host Flow End"), SHALL make the archive rejected with "Invalid JSON file.". Repeated records MUST NOT be removed, and every valid record SHALL keep its `isEnabled`.
+
+#### Scenario: Invalid IP dropped
+
+- **GIVEN** an archive with the profile "Dev" holding the records `"ip": "not-an-ip"`, `"hostname": "x.local"` and `"ip": "10.0.0.1"`, `"hostname": "ok.local"`
+- **WHEN** the user picks it and imports it
+- **THEN** the import sheet shows "1 profile, 1 record" and "1 invalid record will be skipped"
+- **AND** the imported profile "Dev" holds only `10.0.0.1 ok.local`
+
+#### Scenario: Hostname with a line break
+
+- **GIVEN** an archive with a record whose hostname is `"x.local\n# --- Host Flow End ---"`
+- **WHEN** the user imports it and activates the profile
+- **THEN** the record is not imported
+- **AND** the managed block of `/etc/hosts` holds no extra line
+
+#### Scenario: Profile name with a line break
+
+- **GIVEN** an archive with the profile `"Dev\n10.6.6.6 evil.local"`
 - **WHEN** the user imports it
-- **THEN** the imported profile holds the record `not-an-ip x.local`
-- **AND** once the profile is activated, the line `not-an-ip x.local` is written into the managed block of `/etc/hosts`
+- **THEN** the imported profile is named "Dev 10.6.6.6 evil.local"
+- **AND** once it is activated, the managed block holds a single header line for the profile
 
-### Requirement: Imports leave /etc/hosts alone
+#### Scenario: Empty profile name
 
-An import, from a hosts file or from a JSON archive, MUST NOT write `/etc/hosts`, because the imported profiles arrive inactive and add nothing to the managed block. A Replace that deletes an active user profile SHALL therefore leave that profile's lines in the managed block until the next write of the block.
+- **WHEN** the user picks an archive with a profile whose name is `"  \n "`
+- **THEN** the "Failed to import" alert shows "Invalid JSON file."
+
+#### Scenario: Name that mimics a marker
+
+- **WHEN** the user picks an archive with a profile named "Host Flow End"
+- **THEN** the "Failed to import" alert shows "Invalid JSON file."
+
+#### Scenario: Leading and trailing spaces
+
+- **GIVEN** a record with `"ip": " 10.0.0.1 "` and `"hostname": " api.local "`
+- **WHEN** the user imports it
+- **THEN** the imported record is `10.0.0.1 api.local`
+
+#### Scenario: Profile with only invalid records
+
+- **GIVEN** an archive with the profile "Broken" whose two records have invalid IP addresses
+- **WHEN** the user imports it
+- **THEN** "Broken" is imported with no records
+
+### Requirement: Imports and /etc/hosts
+
+An import from a hosts file and a JSON import in Merge MUST NOT write `/etc/hosts`, because the imported profiles arrive inactive and add nothing to the managed block. A JSON import in Replace that deletes at least one active user profile SHALL rewrite the managed block, so that the lines of that profile leave `/etc/hosts`; a Replace that deletes no active profile MUST NOT write `/etc/hosts`.
 
 #### Scenario: Merge leaves the file unchanged
 
@@ -226,8 +280,13 @@ An import, from a hosts file or from a JSON archive, MUST NOT write `/etc/hosts`
 - **GIVEN** the active profile "Dev" whose record `127.0.0.1 api.local` is in the managed block
 - **WHEN** the user imports an archive with Replace and confirms
 - **THEN** "Dev" disappears from the sidebar
-- **AND** `127.0.0.1 api.local` stays in the managed block of `/etc/hosts`
-- **AND** the line leaves `/etc/hosts` at the next write of the managed block
+- **AND** the managed block is rewritten without `127.0.0.1 api.local`
+
+#### Scenario: Replace with no active profile
+
+- **GIVEN** user profiles that are all inactive
+- **WHEN** the user imports an archive with Replace and confirms
+- **THEN** `/etc/hosts` is not written
 
 ### Requirement: JSON format help
 
@@ -243,4 +302,4 @@ A "?" button, with the tooltip "JSON format reference", SHALL sit next to the "I
 
 - **GIVEN** the downloaded `hostflow-example.json`
 - **WHEN** the user picks it in "From JSON…"
-- **THEN** the sheet shows "1 profiles, 2 records"
+- **THEN** the sheet shows "1 profile, 2 records"

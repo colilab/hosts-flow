@@ -102,7 +102,8 @@ final class ProfileBackupService {
             guard !result.payload.profiles.isEmpty else { return }
 
             store.applyImport(result.payload, mode: .merge, context: context)
-            print("HostFlow: restored \(result.profileCount) profiles from \(url.lastPathComponent)")
+            print("HostFlow: restored \(result.profileCount) profiles from \(url.lastPathComponent)"
+                  + (result.skippedRecordCount > 0 ? ", skipping \(result.skippedRecordCount) invalid records" : ""))
             return
         }
     }

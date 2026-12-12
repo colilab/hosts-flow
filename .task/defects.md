@@ -10,8 +10,8 @@ I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una c
 
 | # | Task | Difetti | Capability | Tipo | Da verificare | Stato |
 |---|---|---|---|---|---|---|
-| 1 | **Import JSON sicuro e completo** — validazione di IP e hostname, riscrittura di `/etc/hosts` dopo Sostituisci, plurale del conteggio | 2, 9, 24 | import-export | bugfix | — | da fare |
-| 2 | **Integrità del blocco gestito** — marker invertiti, marker di apertura orfano, rinomina senza riscrittura, "Pulisci" con helper mancante, blocco vuoto che ricompare, descrizione falsa di "Pulisci", permessi del file | 1, 6, 8, 10, 11, 21, 26 | hosts-file-sync | bugfix | 1, 21 | da fare |
+| 1 | **Import JSON sicuro e completo** — validazione di IP e hostname, riscrittura di `/etc/hosts` dopo Sostituisci, plurale del conteggio | 2, 9, 24 | import-export | bugfix | — | risolta |
+| 2 | **Integrità del blocco gestito** — marker invertiti, marker di apertura orfano, nome di profilo che imita un marker, rinomina senza riscrittura, "Pulisci" con helper mancante, blocco vuoto che ricompare, descrizione falsa di "Pulisci", permessi del file | 1, 6, 8, 10, 11, 21, 26, 43 | hosts-file-sync | bugfix | 1, 21 | da fare |
 | 3 | **Onboarding senza perdite** — hostname non valido, righe aggiunte a wizard aperto, duplicati senza helper, commenti che iniziano con un IP, messaggio di "Inizia da zero", nome "Default", anteprima delle voci di sistema | 3, 4, 5, 7, 27, 30, 32 | first-run-onboarding | bugfix | — | da fare |
 | 4 | **Componente di sistema** — rifiuto del chiamante invisibile, helper non aggiornato, servizio fantasma, risorsa mancante, testo della richiesta admin, timeout XPC, install sincrono | 14–20 | privileged-helper | bugfix | 20 | da fare |
 | 5 | **Lavoro d'avvio fuori dalla finestra** — task d'avvio, watcher, flush all'uscita e alert fuori da `ContentView`; eco basata sull'mtime; ⌘Q e ⌘, | 12, 13, 34, 35 | hosts-file-sync, menu-bar | bugfix (con refactor) | 34, 35 | da fare |
@@ -43,7 +43,7 @@ I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una c
    - Non c'è ancora uno scenario: quando la causa è confermata, va aggiunto alla capability `profile-management`, o in una nuova capability sulla persistenza dei dati.
 
 1. **Marker in ordine inverso → crash a ogni scrittura** (da verificare). Se in `/etc/hosts` il marker di chiusura precede quello di apertura, `HostsFileManager.replaceBlock` costruisce un range `start...end` con `start > end` e va in trap, anche alla scrittura d'avvio. Solo `parse()` lancia `malformedBlock`. — `Helpers/HostsFileManager.swift` (`replaceBlock`) · capability `hosts-file-sync`
-2. **Import JSON senza validazione → righe iniettabili in `/etc/hosts`.** Nomi, IP e hostname dell'archivio sono presi così come sono: un hostname con un a capo o con il marker di chiusura aggiunge righe arbitrarie al blocco gestito o lo rompe; un IP non valido arriva in `/etc/hosts` appena il profilo viene attivato. — `Helpers/ImportJSONService.swift`, `Stores/ProfileStore.swift` (`applyImport`) · `import-export`
+2. ~~**Import JSON senza validazione → righe iniettabili in `/etc/hosts`.**~~ — **risolto** (Task 1). Nomi, IP e hostname dell'archivio sono presi così come sono: un hostname con un a capo o con il marker di chiusura aggiunge righe arbitrarie al blocco gestito o lo rompe; un IP non valido arriva in `/etc/hosts` appena il profilo viene attivato. — `Helpers/ImportJSONService.swift`, `Stores/ProfileStore.swift` (`applyImport`) · `import-export`
 3. **Onboarding: righe con hostname non valido perse.** Una riga come `10.0.0.7 my_service.local` non viene importata (hostname non valido) ma il prune la cancella da `/etc/hosts`. — `Helpers/HostsFileParser.swift`, `Helpers/HostsFileManager.swift` (`pruneUnmanagedKeepingSystem`) · `first-run-onboarding`
 4. **Onboarding: righe aggiunte a wizard aperto perse.** Il prune rilegge il file al momento della scrittura, ma il profilo è costruito dai record trovati all'apertura: una riga aggiunta nel frattempo viene rimossa e non finisce da nessuna parte. — `HostsFileManager.swift` (`pruneAndWrite` path), `ProfileStore.swift` · `first-run-onboarding`
 5. **Onboarding senza helper → record duplicati.** Se il componente di sistema manca all'applicazione, compare il prompt di installazione e il prune non gira; l'onboarding però è già segnato completato (`markFirstRunOnboardingCompleted` prima di `pruneAndWrite`), quindi la scrittura successiva lascia le righe custom fuori dal blocco **e** le scrive dentro. Stesso esito con **Riprova** dopo una scrittura fallita subito dopo l'adozione (Riprova fa una scrittura normale, senza prune). — `Stores/ProfileStore.swift` (~184-200), `App/ContentView.swift` · `first-run-onboarding`, `privileged-helper`
@@ -53,7 +53,7 @@ I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una c
 ## Scritture mancanti o sbagliate
 
 8. **Rinomina profilo non riscrive `/etc/hosts`.** Un profilo attivo rinominato tiene `# --- vecchio nome ---` nel blocco fino alla prossima scrittura. — `Views/Sidebar/SidebarView.swift` (`commit()`) · `profile-management`
-9. **Import JSON in Sostituisci non riscrive `/etc/hosts`.** I profili attivi eliminati restano nel blocco fino alla prossima modifica. — `ProfileStore.swift` (`applyImport`), chiamanti `Views/Settings/SettingsView.swift`, `Views/Onboarding/FirstRunOnboardingSheet.swift` · `import-export`
+9. ~~**Import JSON in Sostituisci non riscrive `/etc/hosts`.**~~ — **risolto** (Task 1). I profili attivi eliminati restano nel blocco fino alla prossima modifica. — `ProfileStore.swift` (`applyImport`), chiamanti `Views/Settings/SettingsView.swift`, `Views/Onboarding/FirstRunOnboardingSheet.swift` · `import-export`
 10. **"Pulisci /etc/hosts" con helper mancante.** Dopo l'installazione il foglio chiama la scrittura normale: il blocco viene scritto vuoto invece di essere rimosso. — `ProfileStore.resetManagedBlock`, `Views/Onboarding/HelperOnboardingSheet.swift` · `hosts-file-sync`, `privileged-helper`
 11. **Dopo "Pulisci", il blocco vuoto ricompare** alla prossima modifica o alla prossima apertura della finestra principale. — `hosts-file-sync`
 12. **Flush all'uscita non atteso.** La scrittura pendente viene avviata ma non attesa: può non arrivare su disco prima della chiusura. — `ContentView.swift`, `ProfileStore.swift` · `hosts-file-sync`
@@ -74,7 +74,7 @@ I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una c
 
 22. **La lingua scelta nell'app non vale per i testi costruiti nel codice.** `String(localized:)` / `NSLocalizedString` seguono la lingua di macOS: suffisso "(copy)", errori di validazione e import, titoli degli alert di avvio al login, titolo di conferma eliminazione profilo, tooltip di sola lettura e della menu bar. Il selettore imposta solo `.environment(\.locale)`. — `Stores/AppSettings.swift`, `App/HostFlowApp.swift`, `ProfileStore.swift`, `SidebarView.swift`, `SettingsView.swift` · `app-settings`
 23. **Errori fuori dal catalogo.** `HostsFileError` hardcoded in italiano; `HostFlowClientError` e `HelperError` in inglese (e `HelperError` dice ancora "CDHash manifest"); le chiavi `error.helper.*` del catalogo non sono usate. — `Helpers/HostsFileManager.swift` (16-18), `Helpers/HostsXPCClient.swift`, `Helper/HelperError.swift`
-24. **"1 profiles"**: la chiave `import.json.count` non ha forma plurale. — `Resources/Localizable.xcstrings` · `import-export`
+24. ~~**"1 profiles"**~~ — **risolto** (Task 1). La chiave `import.json.count` non ha forma plurale. — `Resources/Localizable.xcstrings` · `import-export`
 25. **Voci non tradotte**: `127.0.0.1` ed `example.local` in `Localizable.xcstrings`; "Host Flow Record" in `InfoPlist.xcstrings`.
 26. **Descrizione di "Pulisci" falsa**: dice che i profili non vengono eliminati, ma vengono eliminati (`settings.advanced.reset.description`). · `hosts-file-sync`
 27. **Messaggio di "Inizia da zero" falso**: promette che i record esistenti restano visibili nel profilo Default, che invece contiene solo le voci di sistema (`onboarding.first_run.start_empty.confirm.message`). · `first-run-onboarding`
@@ -98,6 +98,10 @@ I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una c
 39. **Hardened runtime forse perso** (da verificare): `Scripts/sign-manifest.sh` rifirma con `--force` senza `--options runtime`, mentre `project.yml` ha `ENABLE_HARDENED_RUNTIME: YES`.
 40. **Commento in `.github/workflows/release.yml` (82-83)** dice che il bump del cask fa ripescare il DMG a `brew upgrade`, in contrasto con `auto_updates true`.
 41. **`.gitignore` non copre `*.key`** (la chiave privata di Sparkle è esportata fuori dal repo, quindi nessuna esposizione di default).
+
+## Trovati durante le task
+
+43. **Un profilo chiamato "Host Flow End" o "Host Flow Start" falsifica i marker.** La sua riga d'intestazione `# --- <nome> ---` coincide con un marker, e le scritture successive tagliano il blocco nel punto sbagliato: i record restano fuori e si accumulano a ogni scrittura. L'import JSON rifiuta già questi nomi (Task 1); aggiunta, rinomina, duplicazione, import da file hosts e nome del profilo d'onboarding no. — `Views/Sidebar/SidebarView.swift`, `Views/Sidebar/AddProfileSheet.swift`, `Views/Settings/ImportProfileSheet.swift`, `ProfileStore.swift`; il controllo da riusare è `HostsFileManager.profileNameCollidesWithMarker` · `hosts-file-sync`
 
 ## Codice morto
 

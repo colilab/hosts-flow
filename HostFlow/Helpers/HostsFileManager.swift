@@ -25,6 +25,13 @@ final class HostsFileManager {
     static let shared = HostsFileManager()
     private init() {}
 
+    /// True when a profile with this name would write a header line that reads as a block marker
+    /// (`# --- Host Flow End ---`), which would make every later write cut the block in the wrong place.
+    static func profileNameCollidesWithMarker(_ name: String) -> Bool {
+        let header = "# --- \(name) ---".lowercased()
+        return header == shared.blockStart.lowercased() || header == shared.blockEnd.lowercased()
+    }
+
     private let hostsPath = "/etc/hosts"
     private let blockStart = "# --- Host Flow Start ---"
     private let blockEnd   = "# --- Host Flow End ---"

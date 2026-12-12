@@ -20,7 +20,10 @@ enum ImportJSONError: LocalizedError {
 
 struct ImportJSONResult: Identifiable {
     let id = UUID()
+    /// The archive as it will be imported: names cleaned, invalid records dropped.
     let payload: ExportPayload
+    /// Records dropped because their IP or hostname is not valid.
+    let skippedRecordCount: Int
 
     var profileCount: Int { payload.profiles.count }
     var recordCount: Int { payload.profiles.reduce(0) { $0 + $1.records.count } }
@@ -77,6 +80,41 @@ enum ImportJSONService {
             )
         }
 
-        return ImportJSONResult(payload: payload)
+        return try sanitize(payload)
+    }
+
+    /// The archive goes into `/etc/hosts` once a profile is activated, so nothing in it is taken as it is:
+    /// IPs and hostnames pass the same validation as a record added by hand, and profile names lose the
+    /// control characters (new lines included) that would add lines to the managed block; a name whose
+    /// block header would read as a marker makes the archive invalid.
+    private static func sanitize(_ payload: ExportPayload) throws -> ImportJSONResult {
+        var skipped = 0
+        let profiles = try payload.profiles.map { profile in
+            let name = cleanName(profile.name)
+            guard !name.isEmpty, !HostsFileManager.profileNameCollidesWithMarker(name) else {
+                throw ImportJSONError.invalidFormat
+            }
+
+            let records = profile.records.compactMap { record -> RecordExport? in
+                let ip = record.ip.trimmingCharacters(in: .whitespaces)
+                let hostname = record.hostname.trimmingCharacters(in: .whitespaces)
+                guard HostValidator.validateRecord(ip: ip, hostname: hostname) == nil else {
+                    skipped += 1
+                    return nil
+                }
+                return RecordExport(ip: ip, hostname: hostname, isEnabled: record.isEnabled)
+            }
+            return ProfileExport(name: name, order: profile.order, records: records)
+        }
+        return ImportJSONResult(
+            payload: ExportPayload(version: payload.version, profiles: profiles),
+            skippedRecordCount: skipped
+        )
+    }
+
+    private static func cleanName(_ name: String) -> String {
+        let breaking = CharacterSet.controlCharacters.union(.newlines)
+        let scalars = name.unicodeScalars.map { breaking.contains($0) ? " " : Character($0) }
+        return String(scalars).trimmingCharacters(in: .whitespaces)
     }
 }
