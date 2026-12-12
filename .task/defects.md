@@ -1,0 +1,83 @@
+# Difetti noti — Host Flow
+
+Difetti emersi durante la costruzione della documentazione viva (lettura del codice, non esecuzione). Ognuno è materiale per una `/task`; quelli marcati **da verificare** vanno prima confermati eseguendo l'app. I comportamenti osservabili sono già descritti come scenari "di oggi" nella capability indicata: correggerli è un `Change: modified` su quella capability.
+
+Riferimenti al codice relativi a `HostFlow/` salvo dove indicato.
+
+## Critici — crash, sicurezza, perdita di dati
+
+0. **Capita che spariscano tutti gli host configurati** (segnalato dall'utente, causa non ancora confermata). Tutti i profili utente e i loro record scompaiono.
+   - **Causa probabile:** il `ModelContainer` usa una `ModelConfiguration` senza URL né nome (`App/HostFlowApp.swift:7-13`). L'app non è in sandbox, quindi il database SwiftData finisce nel file generico `~/Library/Application Support/default.store`, verificato su questa macchina.
+     - Lo stesso percorso è il default di qualsiasi altra app non in sandbox che usa SwiftData o Core Data senza configurazione esplicita: altri progetti in sviluppo, build Debug lanciate da Xcode, tool di terze parti.
+     - Un'app con uno schema diverso può migrare o ricreare quel file, e i dati di Host Flow vanno persi.
+     - Le build Debug e quella installata condividono lo stesso database.
+   - **Altre cause da escludere:**
+     - "Pulisci /etc/hosts", che elimina tutti i profili utente e ha una descrizione falsa (vedi 26);
+     - l'import JSON in modalità Sostituisci;
+     - il `fatalError` se il container non si carica: un file corrotto blocca l'avvio invece di essere recuperato.
+   - **Proposta, da decidere nella `/task`:**
+     - **Database dedicato:** `ModelConfiguration` con un URL proprio, per esempio `~/Library/Application Support/com.colilab.hostflow/HostFlow.store`, e migrazione una tantum dal vecchio `default.store` se contiene dati di Host Flow.
+     - **Copia di sicurezza in JSON locale:** un archivio nel formato di export già esistente (`ExportPayload`, versione 1), scritto a ogni modifica, insieme alla scrittura con attesa, o almeno all'avvio e all'uscita. Va in una cartella dell'app, con rotazione di qualche copia datata, e serve un'azione "Ripristina dall'ultima copia" e/o il ripristino automatico quando il database risulta vuoto ma esiste una copia.
+     - Un ORM come Sequelize non si applica: è una libreria Node.js. SwiftData è già un database SQLite. Il punto è dargli un file suo e affiancargli una copia JSON indipendente.
+   - Non c'è ancora uno scenario: quando la causa è confermata, va aggiunto alla capability `profile-management`, o in una nuova capability sulla persistenza dei dati.
+
+1. **Marker in ordine inverso → crash a ogni scrittura** (da verificare). Se in `/etc/hosts` il marker di chiusura precede quello di apertura, `HostsFileManager.replaceBlock` costruisce un range `start...end` con `start > end` e va in trap, anche alla scrittura d'avvio. Solo `parse()` lancia `malformedBlock`. — `Helpers/HostsFileManager.swift` (`replaceBlock`) · capability `hosts-file-sync`
+2. **Import JSON senza validazione → righe iniettabili in `/etc/hosts`.** Nomi, IP e hostname dell'archivio sono presi così come sono: un hostname con un a capo o con il marker di chiusura aggiunge righe arbitrarie al blocco gestito o lo rompe; un IP non valido arriva in `/etc/hosts` appena il profilo viene attivato. — `Helpers/ImportJSONService.swift`, `Stores/ProfileStore.swift` (`applyImport`) · `import-export`
+3. **Onboarding: righe con hostname non valido perse.** Una riga come `10.0.0.7 my_service.local` non viene importata (hostname non valido) ma il prune la cancella da `/etc/hosts`. — `Helpers/HostsFileParser.swift`, `Helpers/HostsFileManager.swift` (`pruneUnmanagedKeepingSystem`) · `first-run-onboarding`
+4. **Onboarding: righe aggiunte a wizard aperto perse.** Il prune rilegge il file al momento della scrittura, ma il profilo è costruito dai record trovati all'apertura: una riga aggiunta nel frattempo viene rimossa e non finisce da nessuna parte. — `HostsFileManager.swift` (`pruneAndWrite` path), `ProfileStore.swift` · `first-run-onboarding`
+5. **Onboarding senza helper → record duplicati.** Se il componente di sistema manca all'applicazione, compare il prompt di installazione e il prune non gira; l'onboarding però è già segnato completato (`markFirstRunOnboardingCompleted` prima di `pruneAndWrite`), quindi la scrittura successiva lascia le righe custom fuori dal blocco **e** le scrive dentro. Stesso esito con **Riprova** dopo una scrittura fallita subito dopo l'adozione (Riprova fa una scrittura normale, senza prune). — `Stores/ProfileStore.swift` (~184-200), `App/ContentView.swift` · `first-run-onboarding`, `privileged-helper`
+6. **Solo marker di apertura presente → righe utente perse.** Viene accodato un secondo blocco; alla scrittura successiva tutto ciò che sta tra il marker orfano e il nuovo marker di chiusura viene sostituito. — `HostsFileManager.swift` (`replaceBlock`) · `hosts-file-sync` (non scritto come scenario)
+7. **Onboarding: commenti in prosa che iniziano con un IP.** Un commento come `# 10.0.0.1 is my router` diventa i record disabilitati `is`, `my`, `router` e poi viene rimosso dal prune. — `HostsFileParser.swift` · `first-run-onboarding` (non scritto come scenario)
+
+## Scritture mancanti o sbagliate
+
+8. **Rinomina profilo non riscrive `/etc/hosts`.** Un profilo attivo rinominato tiene `# --- vecchio nome ---` nel blocco fino alla prossima scrittura. — `Views/Sidebar/SidebarView.swift` (`commit()`) · `profile-management`
+9. **Import JSON in Sostituisci non riscrive `/etc/hosts`.** I profili attivi eliminati restano nel blocco fino alla prossima modifica. — `ProfileStore.swift` (`applyImport`), chiamanti `Views/Settings/SettingsView.swift`, `Views/Onboarding/FirstRunOnboardingSheet.swift` · `import-export`
+10. **"Pulisci /etc/hosts" con helper mancante.** Dopo l'installazione il foglio chiama la scrittura normale: il blocco viene scritto vuoto invece di essere rimosso. — `ProfileStore.resetManagedBlock`, `Views/Onboarding/HelperOnboardingSheet.swift` · `hosts-file-sync`, `privileged-helper`
+11. **Dopo "Pulisci", il blocco vuoto ricompare** alla prossima modifica o alla prossima apertura della finestra principale. — `hosts-file-sync`
+12. **Flush all'uscita non atteso.** La scrittura pendente viene avviata ma non attesa: può non arrivare su disco prima della chiusura. — `ContentView.swift`, `ProfileStore.swift` · `hosts-file-sync`
+13. **Modifica esterna entro 2 s da una scrittura propria ignorata** (soppressione dell'eco basata sull'mtime). — `Helpers/HostsFileWatcher.swift`, `ProfileStore.swift` · `hosts-file-sync`
+
+## Componente di sistema (helper)
+
+14. **Rifiuto del chiamante invisibile all'app.** `unauthorizedCaller` / `manifestMissing` / `manifestInvalid` restano nel log di sistema: l'app riceve un errore XPC generico. — `Helper/HelperListenerDelegate.swift` · `privileged-helper`
+15. **Aggiornare l'app non aggiorna l'helper.** Con una nuova chiave di autorizzazione ogni scrittura fallisce finché l'utente non fa Disinstalla → Installa; nessun avviso guida l'utente. — `Helpers/HelperInstaller.swift` · `privileged-helper`
+16. **Prompt d'installazione basato solo sulla presenza dei file.** File presenti ma servizio non registrato → nessun prompt, la scrittura fallisce con l'alert generico. — `HelperInstaller.refreshStatus` · `privileged-helper`
+17. **Risorsa mancante nel bundle non porta lo stato a Errore.** `bundleResourceMissing` è lanciato fuori dal `do/catch`. — `HelperInstaller.swift` (~93-98) · `privileged-helper`
+18. **Testo personalizzato della richiesta di amministratore mai mostrato.** `runPrivileged(script:prompt:)` ignora `prompt` (niente `with prompt`): le chiavi `helper.install.prompt` / `helper.uninstall.prompt` sono morte. — `HelperInstaller.swift` (~157-159)
+19. **Client XPC senza timeout.** Se l'helper non risponde, `isWritingHosts` resta `true` e lo spinner non si ferma. — `Helpers/HostsXPCClient.swift`
+20. **Install/disinstalla sincroni sul main actor** (da verificare): spinner e stati disabilitati potrebbero non comparire mai. — `HelperInstaller.swift`, `Views/Settings/HelperSettingsSection.swift`
+21. **Permessi di `/etc/hosts` dopo la scrittura** (da verificare): `replaceItemAt` con opzioni di default conserva i metadati dell'originale, quindi il risultato è `0644 root:wheel` solo se l'originale lo era. — `Helper/HelperService.swift`
+
+## Lingua e testi
+
+22. **La lingua scelta nell'app non vale per i testi costruiti nel codice.** `String(localized:)` / `NSLocalizedString` seguono la lingua di macOS: suffisso "(copy)", errori di validazione e import, titoli degli alert di avvio al login, titolo di conferma eliminazione profilo, tooltip di sola lettura e della menu bar. Il selettore imposta solo `.environment(\.locale)`. — `Stores/AppSettings.swift`, `App/HostFlowApp.swift`, `ProfileStore.swift`, `SidebarView.swift`, `SettingsView.swift` · `app-settings`
+23. **Errori fuori dal catalogo.** `HostsFileError` hardcoded in italiano; `HostFlowClientError` e `HelperError` in inglese (e `HelperError` dice ancora "CDHash manifest"); le chiavi `error.helper.*` del catalogo non sono usate. — `Helpers/HostsFileManager.swift` (16-18), `Helpers/HostsXPCClient.swift`, `Helper/HelperError.swift`
+24. **"1 profiles"**: la chiave `import.json.count` non ha forma plurale. — `Resources/Localizable.xcstrings` · `import-export`
+25. **Voci non tradotte**: `127.0.0.1` ed `example.local` in `Localizable.xcstrings`; "Host Flow Record" in `InfoPlist.xcstrings`.
+26. **Descrizione di "Pulisci" falsa**: dice che i profili non vengono eliminati, ma vengono eliminati (`settings.advanced.reset.description`). · `hosts-file-sync`
+27. **Messaggio di "Inizia da zero" falso**: promette che i record esistenti restano visibili nel profilo Default, che invece contiene solo le voci di sistema (`onboarding.first_run.start_empty.confirm.message`). · `first-run-onboarding`
+28. **Errore sull'avvio al login dice "Could not enable…"** anche quando fallisce la disattivazione. — `AppSettings.swift` (`applyLaunchAtLogin`) · `app-settings`
+
+## Profili, record, interfaccia
+
+29. **Rinomina con nome duplicato annullata senza messaggio.** — `SidebarView.swift` · `profile-management`
+30. **Nome del profilo d'onboarding non controllato**: digitando "Default" si crea un secondo profilo modificabile con quel nome. — `ProfileStore.swift` (~161-167) · `first-run-onboarding`
+31. **Eliminare un profilo non selezionato sposta comunque la selezione** sul vicino del profilo eliminato. — `SidebarView.swift` (`deleteProfile`) · `profile-management`
+32. **Anteprima d'onboarding mostra le 3 voci di sistema canoniche**, non quelle davvero presenti nel file. — `Views/Onboarding/FirstRunOnboardingSheet.swift` · `first-run-onboarding`
+33. **Ricerca, ordinamento e selezione potrebbero restare passando a un altro profilo** (da verificare): `ProfileDetailView` non ha `.id` per profilo. — `App/ContentView.swift`
+34. **Comportamento legato alla finestra principale** (da verificare): task d'avvio, watcher, flush all'uscita, foglio dell'helper e alert d'errore vivono in `ContentView`. Con la finestra chiusa (es. toggle dalla menu bar) prompt e alert compaiono solo alla riapertura, e il task d'avvio potrebbe rieseguire a ogni riapertura.
+35. **⌘Q e ⌘, con la finestra in primo piano** (da verificare): il README dice che funzionano, ma il codice dichiara solo ⌘Q sulla voce Esci della menu bar.
+
+## Script, release, repo
+
+36. **`Scripts/publish.sh` suggerisce `Scripts/release.sh -v patch`**, che aumenta di nuovo `MARKETING_VERSION` (il tag non corrisponde più alla draft) e non aumenta `CURRENT_PROJECT_VERSION`.
+37. **Messaggio finale di `Scripts/full-release.sh`** elenca 2 job della workflow e omette `update-cask`.
+38. **"CDHash" ancora nei commenti** di `Scripts/build-release.sh`, `Scripts/make-keys.sh`, `Scripts/make-sparkle-keys.sh` (lo schema attuale è l'hash della regione firmata).
+39. **Hardened runtime forse perso** (da verificare): `Scripts/sign-manifest.sh` rifirma con `--force` senza `--options runtime`, mentre `project.yml` ha `ENABLE_HARDENED_RUNTIME: YES`.
+40. **Commento in `.github/workflows/release.yml` (82-83)** dice che il bump del cask fa ripescare il DMG a `brew upgrade`, in contrasto con `auto_updates true`.
+41. **`.gitignore` non copre `*.key`** (la chiave privata di Sparkle è esportata fuori dal repo, quindi nessuna esposizione di default).
+
+## Codice morto
+
+42. Mai usati: `ProfileStore.toggleProfile`, `ProfileStore.canEdit`, `HostFlowClientError.helperNotInstalled`, `HelperInstallerError.authorizationFailed` (e la chiave `error.installer.authorization_failed`), `HostsFileWatcher.stop`, il callback `onBeginEdit` della riga di sidebar; `import ServiceManagement` inutilizzato in `Helpers/HelperInstaller.swift`.
