@@ -56,7 +56,10 @@ enum ImportJSONService {
         } catch {
             throw ImportJSONError.readFailed(error.localizedDescription)
         }
+        return try parse(data: data)
+    }
 
+    static func parse(data: Data) throws -> ImportJSONResult {
         let payload: ExportPayload
         do {
             payload = try JSONDecoder().decode(ExportPayload.self, from: data)

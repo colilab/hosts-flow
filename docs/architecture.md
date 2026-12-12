@@ -50,11 +50,11 @@ Folder roles under `HostFlow/`:
 
 | Folder | Role |
 |---|---|
-| `App/` | `HostFlowApp` (scenes, the shared `ModelContainer`, the three stores) and `ContentView` (main window, launch task, write-error alert, helper-install and first-run sheets). |
+| `App/` | `HostFlowApp` (scenes, the shared `ModelContainer`, the three stores, the backup service and the launch restore) and `ContentView` (main window, launch task, write-error alert, helper-install and first-run sheets). |
 | `Models/` | SwiftData entities `Profile` and `HostRecord`; `HostRecordTransfer`, the drag payload of a record (UTType `com.colilab.hostflow.hostrecord`, declared in `Info.plist`). |
 | `Stores/` | `@Observable` state injected with `.environment()` into every scene: `ProfileStore`, `AppSettings`, `UpdaterStore`. |
 | `Views/` | One folder per surface: `Sidebar`, `ProfileDetail`, `MenuBar`, `Settings`, `Onboarding`. |
-| `Helpers/` | App-side services without UI: `/etc/hosts` reading, building and parsing (`HostsFileManager`, `HostsFileParser`, `SystemHostEntries`, `HostValidator`), the file watcher, the XPC client, the helper installer, import/export services. |
+| `Helpers/` | App-side services without UI: `/etc/hosts` reading, building and parsing (`HostsFileManager`, `HostsFileParser`, `SystemHostEntries`, `HostValidator`), the file watcher, the XPC client, the helper installer, import/export services, `ProfileBackupService` and `AppDataLocation` (the app's own data folder). |
 | `Shared/` | `HostFlowHelperProtocol.swift`, compiled into both targets: the XPC protocol and the Mach service name, so the wire contract lives in one file. |
 | `Helper/` | The daemon: `main.swift` (listener on the run loop), `HelperListenerDelegate`, `CallerVerification`, `AuthorizedKeys`, `HelperService`, `HelperError`. |
 | `Resources/` | `Info.plist`, entitlements (sandbox off), asset catalog with the `MenuBarIcon` symbol, app icon, `Localizable.xcstrings`, `InfoPlist.xcstrings`. |
@@ -72,6 +72,7 @@ From the code to the behaviour:
 | `Views/Onboarding/FirstRun*`, onboarding methods of `ProfileStore` | [first-run-onboarding](capabilities/first-run-onboarding.md) |
 | `AppSettings`, `SettingsView` | [app-settings](capabilities/app-settings.md) |
 | `UpdaterStore` | [app-updates](capabilities/app-updates.md) |
+| `AppDataLocation`, `ProfileBackupService`, bootstrap in `HostFlowApp.init` | [profile-persistence](capabilities/profile-persistence.md) |
 
 The stores are three, not one per feature. `ProfileStore` holds the write state (`isWritingHosts`, `lastWriteAt`, `lastWriteError`, `helperMissing`) and the multi-step profile operations; simple edits (toggling a record, adding or editing a record, toggling a profile from a row or the menu bar) are done by the views themselves on the SwiftData context, which then call `ProfileStore.scheduleWrite`. `AppSettings` holds appearance, language, launch at login and exposes the `HelperInstaller` singleton's status. `UpdaterStore` wraps Sparkle's `SPUStandardUpdaterController` so that views never import Sparkle.
 
@@ -81,9 +82,9 @@ Localization uses String Catalogs: `Localizable.xcstrings` (source language `en`
 
 ### Scenes and bootstrap
 
-`HostFlowApp` declares three scenes, each given the same `ModelContainer` and the same store instances: `Window("…", id: "main")` with `ContentView`, a `MenuBarExtra` in `.menu` style, and the `Settings` scene. The container is created once with the schema `[Profile, HostRecord]`; a failure there is a `fatalError`. The menu bar's "Open Host Flow" brings the main window back with `openWindow(id: "main")`.
+`HostFlowApp` declares three scenes, each given the same `ModelContainer` and the same store instances: `Window("…", id: "main")` with `ContentView`, a `MenuBarExtra` in `.menu` style, and the `Settings` scene. The container is created once with the schema `[Profile, HostRecord]` on the dedicated store file (see Data); a failure there is a `fatalError`. Before any scene appears, `HostFlowApp.init` seeds the read-only Default profile if the store is empty, restores the user profiles from the latest readable JSON copy when the store has none and the copy has some (`ProfileBackupService.restoreIfNeeded`, through `ProfileStore.applyImport` in merge mode), and only then starts the backup service, so that an emptied store never overwrites the last good copy. The menu bar's "Open Host Flow" brings the main window back with `openWindow(id: "main")`.
 
-The launch work runs in `ContentView`'s `.task`, in this order: seed the read-only Default profile if the store is empty, write `/etc/hosts` once from the stored profiles (only when the helper's files are present; otherwise nothing is prompted at launch), start the `/etc/hosts` watcher, and decide whether to show the first-run wizard. The quit flush listens to `NSApplication.willTerminateNotification` in the same view. The launch task, the watcher (a `@State` of `ContentView`) and the quit flush are therefore tied to the main window's view hierarchy, not to the `App`.
+The rest of the launch work runs in `ContentView`'s `.task`, in this order: the Default seed again (a no-op, the store is already seeded), write `/etc/hosts` once from the stored profiles (only when the helper's files are present; otherwise nothing is prompted at launch), start the `/etc/hosts` watcher, and decide whether to show the first-run wizard. The quit flush listens to `NSApplication.willTerminateNotification` in the same view. The launch task, the watcher (a `@State` of `ContentView`) and the quit flush are therefore tied to the main window's view hierarchy, not to the `App`.
 
 ### The write path
 
@@ -132,7 +133,7 @@ Two other operations bypass the debounce and call `HostsFileManager` directly: `
 
 ## Data
 
-The SwiftData store has two entities: `Profile` 1→N `HostRecord`, with a cascade delete rule and the inverse `HostRecord.profile`, which is optional. The container uses SwiftData's default location (no URL is configured; with no sandbox it is the user's Application Support). There is no versioned schema or migration plan: the schema evolves through SwiftData's automatic lightweight migration, and `Profile.isReadOnly` carries a default value.
+The SwiftData store has two entities: `Profile` 1→N `HostRecord`, with a cascade delete rule and the inverse `HostRecord.profile`, which is optional. The container uses a store file of its own, `~/Library/Application Support/com.colilab.hostflow/HostFlow.store` (`HostFlow-Debug.store` in Debug builds), from `AppDataLocation`: SwiftData's default location, `~/Library/Application Support/default.store` with no sandbox, is shared by every unsandboxed app that leaves the URL unset, and another app recreating it used to erase the profiles. A store left there by an earlier version is neither read nor migrated. There is no versioned schema or migration plan: the schema evolves through SwiftData's automatic lightweight migration, and `Profile.isReadOnly` carries a default value.
 
 Invariants the model does not enforce, kept by the code paths that create and edit profiles:
 
@@ -141,6 +142,8 @@ Invariants the model does not enforce, kept by the code paths that create and ed
 - **Profile names are unique, case-insensitively,** on the UI paths: the add sheet, inline rename and the hosts-file import sheet reject a taken name; duplicate and JSON import generate a free name with a localized suffix. The first-run profile name is not checked.
 - **`order` defines the sequence, Default first.** New profiles take `max(order) + 1`; `reorder` renumbers 0…n-1; the sidebar refuses a drop at index 0 and Default is not movable. Deletions leave gaps until the next reorder, so `order` is relative, not contiguous.
 - **Records of a read-only profile are not moved or edited:** `moveRecords` skips them and the views disable editing.
+
+`ProfileBackupService` observes `ModelContext.didSave` and, 2 s after the last save, writes `ExportService.exportAll` to `Backups/profiles-<sequence>-<yyyyMMdd-HHmmss UTC>.json` (`Backups-Debug/` in Debug builds) next to the store; a copy still pending is written on `NSApplication.willTerminateNotification`. Copies are ordered by the six-digit sequence, never by the timestamp, so a clock set back cannot reorder them. A copy byte-identical to the latest is skipped, an empty one is written so that a deliberate deletion of every profile disables the restore, and only the 10 newest are kept. The restore walks the copies from the newest, skips the unreadable ones and stops at the first readable one, empty or not. The service lives as long as the `App`, which holds it.
 
 Preferences in `UserDefaults` (domain `com.colilab.hostflow`): `appearanceMode` and `preferredLanguage` (`AppSettings`), `hostflow.onboarding.firstRun.completed` (`ProfileStore`). Sparkle persists its own `SU*` preferences; launch at login is not stored by the app but read back from `SMAppService.mainApp.status`.
 
@@ -233,7 +236,7 @@ The GitHub repository needs the `TAP_REPO_TOKEN` secret for the cask job.
 ### Observability
 
 - The helper logs to the unified log, subsystem `com.colilab.hostflow.helper`, category `service`: `wrote /etc/hosts (N bytes)` at info level and `writeHosts failed: …` at error level. Write failures are also appended, with an ISO 8601 timestamp, to `/Library/Logs/HostFlow/helper.log`. Rejected connections are logged with `NSLog` (`[HostFlowHelper] rejecting connection: …`) and nowhere else.
-- The app has no structured logging: a few `print` calls (watcher, seeding) and errors surfaced in the UI (`lastWriteError` alert, red menu bar icon, helper status in Settings).
+- The app has no structured logging: a few `print` calls (watcher, seeding, backup failures, launch restore) and errors surfaced in the UI (`lastWriteError` alert, red menu bar icon, helper status in Settings).
 
 ```bash
 log stream --predicate 'subsystem == "com.colilab.hostflow.helper"' --info

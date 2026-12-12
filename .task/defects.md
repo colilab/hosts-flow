@@ -6,7 +6,7 @@ Riferimenti al codice relativi a `HostFlow/` salvo dove indicato.
 
 ## Critici — crash, sicurezza, perdita di dati
 
-0. **Capita che spariscano tutti gli host configurati** (segnalato dall'utente, causa non ancora confermata). Tutti i profili utente e i loro record scompaiono.
+0. ~~**Capita che spariscano tutti gli host configurati**~~ — **risolto**: database in un file riservato a Host Flow (separato per le build Debug), copie JSON automatiche delle ultime 10 versioni dei profili e ripristino silenzioso all'avvio; vedi capability `profile-persistence`. Senza migrazione dal vecchio `default.store`. Analisi originale (segnalato dall'utente, causa non confermata): Tutti i profili utente e i loro record scompaiono.
    - **Causa probabile:** il `ModelContainer` usa una `ModelConfiguration` senza URL né nome (`App/HostFlowApp.swift:7-13`). L'app non è in sandbox, quindi il database SwiftData finisce nel file generico `~/Library/Application Support/default.store`, verificato su questa macchina.
      - Lo stesso percorso è il default di qualsiasi altra app non in sandbox che usa SwiftData o Core Data senza configurazione esplicita: altri progetti in sviluppo, build Debug lanciate da Xcode, tool di terze parti.
      - Un'app con uno schema diverso può migrare o ricreare quel file, e i dati di Host Flow vanno persi.

@@ -16,6 +16,7 @@
 - [menu-bar](capabilities/menu-bar.md) — A menu bar item shows at a glance whether any profile is active or a write failed, and lets the user toggle profiles, open the window or Settings, check for updates and quit.
 - [privileged-helper](capabilities/privileged-helper.md) — A system component installed with administrator approval performs every write to /etc/hosts on behalf of Host Flow and accepts requests only from an authorized build of the app.
 - [profile-management](capabilities/profile-management.md) — Host Flow groups host records into named profiles that the user creates, renames, duplicates, reorders, deletes and switches on or off.
+- [profile-persistence](capabilities/profile-persistence.md) — Host Flow keeps the user's profiles and host records in a database of its own and in automatic JSON copies, so that they survive another app reusing a shared database file.
 
 ## Glossary
 

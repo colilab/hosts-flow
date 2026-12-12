@@ -8,13 +8,13 @@ Host Flow groups host records into named profiles that the user creates, renames
 
 ### Requirement: Default profile seeded at first launch
 
-When the main window opens and no profile exists yet, Host Flow SHALL create one profile named "Default", first in the list, read-only and active. Its records SHALL be the system entries found in `/etc/hosts` outside the managed block (`127.0.0.1 localhost`, `255.255.255.255 broadcasthost`, `::1 localhost`), each enabled or disabled as it is in the file; no other line of the file SHALL become a record of Default. When `/etc/hosts` cannot be read, Default SHALL be created with no records. The seed MUST NOT run again once any profile exists.
+When Host Flow starts and no profile exists yet, Host Flow SHALL create one profile named "Default", first in the list, read-only and active. Its records SHALL be the system entries found in `/etc/hosts` outside the managed block (`127.0.0.1 localhost`, `255.255.255.255 broadcasthost`, `::1 localhost`), each enabled or disabled as it is in the file; no other line of the file SHALL become a record of Default. When `/etc/hosts` cannot be read, Default SHALL be created with no records. The seed MUST NOT run again once any profile exists.
 
 #### Scenario: First launch with a standard hosts file
 
 - **GIVEN** no profile exists
 - **AND** `/etc/hosts` holds `127.0.0.1 localhost`, `255.255.255.255 broadcasthost`, `::1 localhost` and a custom line `10.0.0.5 api.local`
-- **WHEN** the main window opens
+- **WHEN** Host Flow starts
 - **THEN** the sidebar shows only "Default", active, with a lock icon
 - **AND** Default holds the three system entries, enabled, and not `10.0.0.5 api.local`
 
@@ -22,20 +22,20 @@ When the main window opens and no profile exists yet, Host Flow SHALL create one
 
 - **GIVEN** no profile exists
 - **AND** `/etc/hosts` holds `# ::1 localhost` outside the managed block
-- **WHEN** the main window opens
+- **WHEN** Host Flow starts
 - **THEN** Default holds `::1 localhost` as a disabled record
 
 #### Scenario: Hosts file not readable
 
 - **GIVEN** no profile exists
 - **AND** `/etc/hosts` cannot be read
-- **WHEN** the main window opens
+- **WHEN** Host Flow starts
 - **THEN** Default is created with no records
 
 #### Scenario: Profiles already exist
 
 - **GIVEN** at least one profile exists
-- **WHEN** the main window opens
+- **WHEN** Host Flow starts
 - **THEN** no profile is created
 
 ### Requirement: Read-only Default profile

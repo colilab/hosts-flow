@@ -1,5 +1,35 @@
 # Changelog
 
+## [2026-12-12] — Dedicated data store and automatic JSON backups of the profiles
+
+**Type:** bugfix
+
+### Context
+Users occasionally found every configured profile gone. The SwiftData container had no URL, so the app (unsandboxed) stored its data in the generic `~/Library/Application Support/default.store`. Every unsandboxed app that leaves its SwiftData or Core Data location unset shares that file, and so does every Debug build. Another app recreating it left Host Flow with an empty store, and the launch write then emptied the managed block of `/etc/hosts` too.
+
+### Changes
+- The store now lives in a file of its own, `~/Library/Application Support/com.colilab.hostflow/HostFlow.store`; Debug builds use `HostFlow-Debug.store`, so development never touches the real profiles.
+- **Breaking for existing users: no migration.** The old `default.store` is neither read nor touched, because other apps may own it. After updating, Host Flow starts with the Default profile only, and the first launch write empties the managed block of `/etc/hosts`. Export the profiles to JSON (Settings → Advanced → Export) before updating and import them afterwards.
+- After every save, a JSON copy of all user profiles is written within about 2 s.
+  - It uses the export archive format, so it can be imported from Settings.
+  - Copies go in `com.colilab.hostflow/Backups/` (`Backups-Debug/` in Debug builds).
+  - Saves close together produce one copy, and a copy identical to the previous one is skipped. The 10 newest copies are kept.
+- A copy still pending is written when the app quits. Otherwise a deletion made just before ⌘Q could come back at the next launch.
+- Copies are ordered by a sequence number in their file name, never by the timestamp, so setting the clock back cannot reorder them.
+- At launch, before any scene and before the `/etc/hosts` launch write, the user profiles are recreated silently from the latest readable copy when the store has none. Unreadable copies are skipped, and an empty copy (every profile deleted on purpose) prevents the restore. Restored profiles come back inactive, because the archive format does not carry the active state, so their hosts leave `/etc/hosts` until the user turns them on again.
+- The Default seed now runs in `HostFlowApp.init` instead of on main-window launch, so that restored profiles follow Default.
+- The code review left two findings open on purpose, both following from the choices above: updating users lose their profiles, and a restore removes the restored profiles' hosts from `/etc/hosts` until they are reactivated.
+
+### Files modified
+- `HostFlow/App/HostFlowApp.swift` — container on the dedicated store file; seed, restore and backup start in `init`
+- `HostFlow/Helpers/ProfileBackupService.swift` — new: `AppDataLocation` (store and backup paths) and the backup and restore service
+- `HostFlow/Helpers/ImportJSONService.swift` — `parse(data:)` split out of `parseFile(at:)`, reused by the restore
+- `HostFlow/HostFlow.xcodeproj/project.pbxproj` — regenerated with the new file
+- `docs/capabilities/profile-persistence.md` — new capability: dedicated store, automatic copies, restore at launch
+- `docs/capabilities/profile-management.md` — the Default seed runs when Host Flow starts
+- `docs/README.md` — router line for `profile-persistence`
+- `docs/architecture.md` — modules, bootstrap sequence, data location and backups, observability
+
 **═══ v1.0.9 — released 2026-06-11 ═══**
 
 ## [2026-06-11] — Harden privileged helper installer against stale launchd state

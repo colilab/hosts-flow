@@ -17,6 +17,7 @@
 		092DA13347E91AF07C139367 /* HostValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08B92A29E532CD6A45BE845 /* HostValidator.swift */; };
 		0EB3B62D3714187F1D928D4B /* HelperSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EE2EE0973F022A8CD736744 /* HelperSettingsSection.swift */; };
 		0F3594407CF3B410F8E0CA79 /* AuthorizedKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 202C6C906DF5B00744A2A738 /* AuthorizedKeys.swift */; };
+		123656F7BD8BA29AD79C130D /* ProfileBackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D35A96BA99B79CE9D6AB745 /* ProfileBackupService.swift */; };
 		1D8AF3D0558E988B45A2635D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3E50A5A7E8A93617BC1226 /* main.swift */; };
 		234458D191F3178EEA418E2C /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 64E215CA01FB13663F060686 /* InfoPlist.xcstrings */; };
 		2537EB46E582B496AD7B725A /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24C66693F262DF5ADCA6DCF5 /* MenuBarView.swift */; };
@@ -117,6 +118,7 @@
 		9675089FCC91E088F7656CDB /* AddProfileSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddProfileSheet.swift; sourceTree = "<group>"; };
 		9A6B6B32171D67C973B8D726 /* CallerVerification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallerVerification.swift; sourceTree = "<group>"; };
 		9BFDC17BA9D5F6A1A65469C8 /* FirstRunPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstRunPreviewView.swift; sourceTree = "<group>"; };
+		9D35A96BA99B79CE9D6AB745 /* ProfileBackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileBackupService.swift; sourceTree = "<group>"; };
 		A696F63124AE359F61D459B5 /* ExportPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPayload.swift; sourceTree = "<group>"; };
 		A7FB830547FEE1031B618CC4 /* HostsFileWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostsFileWatcher.swift; sourceTree = "<group>"; };
 		B83AC8610860D04F54BEE4AA /* ProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileStore.swift; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 				F08B92A29E532CD6A45BE845 /* HostValidator.swift */,
 				CD41A8201B8C8EFAFAC47484 /* ImportJSONService.swift */,
 				5620F9A1DF6355A96BDDB297 /* ImportService.swift */,
+				9D35A96BA99B79CE9D6AB745 /* ProfileBackupService.swift */,
 				5083B8D2B24CA7898374D099 /* SystemHostEntries.swift */,
 			);
 			path = Helpers;
@@ -482,6 +485,7 @@
 				F9D0375EB6945F8962727178 /* JSONFormatHelpButton.swift in Sources */,
 				2537EB46E582B496AD7B725A /* MenuBarView.swift in Sources */,
 				4D4C93E446F4EE312826180A /* Profile.swift in Sources */,
+				123656F7BD8BA29AD79C130D /* ProfileBackupService.swift in Sources */,
 				50D02D0EEF71A99E5BEA88B0 /* ProfileDetailView.swift in Sources */,
 				E405CDB2502B0EFE5AC4CCDC /* ProfileStore.swift in Sources */,
 				D58038BF77784408ACC40ABF /* SettingsView.swift in Sources */,
