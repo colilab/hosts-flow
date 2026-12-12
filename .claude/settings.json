@@ -6,8 +6,7 @@
       "Bash(*)"
     ],
     "deny": [
-      "Edit(node_modules/**)",
-      "Write(node_modules/**)"
+      "Edit(node_modules/**)"
     ]
   }
 }
