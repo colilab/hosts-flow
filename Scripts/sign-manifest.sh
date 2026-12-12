@@ -14,7 +14,7 @@ set -euo pipefail
 #            succeeds and Sparkle accepts the bundle as a valid update.
 #
 # Because the signed region is unchanged by pass 2, the manifest written between
-# the passes stays valid. See docs/release.md §9 and docs/helper.md.
+# the passes stays valid. See docs/architecture.md § Integrations (Privileged helper).
 #
 # Usage: sign-manifest.sh <app-path> <private-key.pem>
 

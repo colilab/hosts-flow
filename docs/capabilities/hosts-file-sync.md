@@ -1,0 +1,286 @@
+# Capability: hosts-file-sync
+
+## Purpose
+
+Host Flow keeps a managed block in /etc/hosts that always reflects the active profiles and their enabled records, rewriting only that block during normal use. The writes go through the system component described in [privileged-helper](privileged-helper.md); removing custom lines from outside the block happens only during [first-run-onboarding](first-run-onboarding.md).
+
+## Requirements
+
+### Requirement: Managed block format
+
+The managed block SHALL open with the line `# --- Host Flow Start ---`, followed by the two warning lines `# DO NOT EDIT MANUALLY — managed by Host Flow.app` and `# Changes inside this block will be overwritten on the next sync.`, and SHALL close with the line `# --- Host Flow End ---`. Between the warnings and the closing marker each written profile SHALL appear as a blank line, a header line `# --- <profile name> ---` and one line per record: `<ip> <hostname>` for an enabled record, `# <ip> <hostname>` for a disabled one, so that a disabled record stays visible in the file without taking effect.
+
+#### Scenario: Enabled and disabled records
+
+- **GIVEN** an active profile "Dev" with the enabled record `127.0.0.1 app.local` and the disabled record `10.0.0.5 api.local`
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the block holds a blank line, `# --- Dev ---`, `127.0.0.1 app.local` and `# 10.0.0.5 api.local`
+
+#### Scenario: Profile without records
+
+- **GIVEN** an active profile "Empty" with no record
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the block holds a blank line and `# --- Empty ---` with no record line under it
+
+### Requirement: Only active user profiles reach the block
+
+The block SHALL hold the active profiles only, in the order they have in the sidebar, and several active profiles SHALL be written one after the other. An inactive profile MUST NOT produce any line, not even a commented one. The Default profile MUST NOT be written in the block, because its entries already live in /etc/hosts outside it. With no active user profile the block SHALL still be written, holding only the markers and the warning lines.
+
+#### Scenario: Several active profiles
+
+- **GIVEN** the active profiles "Dev" and "Staging", with "Dev" above "Staging" in the sidebar
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the "Dev" section comes before the "Staging" section in the block
+
+#### Scenario: Inactive profile
+
+- **GIVEN** the inactive profile "Prod" with three records
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** neither `# --- Prod ---` nor any record of "Prod" appears in the file
+
+#### Scenario: Default profile
+
+- **GIVEN** the Default profile is active
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the block holds no section for the Default profile
+
+#### Scenario: No active user profile
+
+- **GIVEN** every user profile is inactive
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the block holds only the opening marker, the two warning lines and the closing marker
+
+### Requirement: Placement of the block in /etc/hosts
+
+A write SHALL replace the lines from the first line equal to the opening marker through the first line equal to the closing marker with the new block, and MUST leave every other line of /etc/hosts as it is. A marker counts only as an exact whole line. When either marker is missing, the new block SHALL be appended at the end of the file after one blank line.
+
+#### Scenario: Block already present
+
+- **GIVEN** /etc/hosts holds the system entries, a custom line `192.168.1.10 nas.home` and a managed block
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** only the lines from the opening to the closing marker change
+- **AND** the system entries and `192.168.1.10 nas.home` stay where they were
+
+#### Scenario: No block yet
+
+- **GIVEN** /etc/hosts holds no managed block
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** a blank line and the new block are appended at the end of the file
+
+#### Scenario: Marker not on an exact line
+
+- **GIVEN** the opening marker line of /etc/hosts has trailing spaces
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the existing block is not recognised and a new block is appended at the end of the file
+
+#### Scenario: Markers in reverse order
+
+- **GIVEN** the closing marker appears in /etc/hosts before the opening marker
+- **WHEN** Host Flow attempts a write
+- **THEN** Host Flow terminates abruptly and /etc/hosts is left unchanged
+
+### Requirement: Debounced write after every change
+
+Every change to what the block shows (activating or deactivating a profile from the sidebar, the profile detail or the menu bar, reordering or deleting a profile, adding, editing, enabling, disabling, deleting or moving a record) SHALL schedule a write of /etc/hosts 500 ms later. A newer change made while a write is scheduled SHALL restart the wait, so that a burst of changes produces one write, and one administrator-level write is not spent per keystroke or click.
+
+#### Scenario: Single change
+
+- **WHEN** the user activates a profile
+- **THEN** /etc/hosts is written about 500 ms later
+
+#### Scenario: Burst of changes
+
+- **WHEN** the user disables three records, each less than 500 ms after the previous one
+- **THEN** /etc/hosts is written once, about 500 ms after the last change, with all three records commented
+
+### Requirement: Writes need the system component
+
+Before writing /etc/hosts after a change or a Retry, Host Flow SHALL check that the system component is installed. When it is missing, Host Flow MUST NOT write /etc/hosts and SHALL show the prompt to install it, as described in [privileged-helper](privileged-helper.md).
+
+#### Scenario: Component missing
+
+- **GIVEN** the system component is not installed
+- **WHEN** the user activates a profile
+- **THEN** /etc/hosts is not written
+- **AND** the prompt to install the system component appears
+
+### Requirement: Write progress indicator
+
+While a write of /etc/hosts is in progress, the bottom bar of the sidebar SHALL show a small progress indicator whose tooltip reads "Writing to /etc/hosts…", and SHALL hide it when the write ends, whatever its outcome.
+
+#### Scenario: Write in progress
+
+- **WHEN** Host Flow is writing /etc/hosts
+- **THEN** the progress indicator is visible in the sidebar bottom bar
+- **AND** hovering it shows "Writing to /etc/hosts…"
+
+#### Scenario: Write ended
+
+- **WHEN** the write succeeds or fails
+- **THEN** the progress indicator disappears
+
+### Requirement: Write error alert
+
+When a write of /etc/hosts fails, Host Flow SHALL show an alert titled "Failed to write /etc/hosts" whose message is the error's description, with the buttons Retry and Cancel. Retry SHALL dismiss the alert and write again at once, without the 500 ms wait; Cancel SHALL dismiss it without writing. Until the alert is dismissed the menu bar icon also signals the error ([menu-bar](menu-bar.md)).
+
+#### Scenario: Retry
+
+- **GIVEN** the alert "Failed to write /etc/hosts" is shown
+- **WHEN** the user chooses Retry
+- **THEN** the alert closes and /etc/hosts is written again immediately
+
+#### Scenario: Cancel
+
+- **GIVEN** the alert "Failed to write /etc/hosts" is shown
+- **WHEN** the user chooses Cancel
+- **THEN** the alert closes and no write is attempted until the next change
+
+#### Scenario: Unreadable /etc/hosts
+
+- **GIVEN** the app language is English
+- **AND** /etc/hosts cannot be read
+- **WHEN** Host Flow attempts a write
+- **THEN** the alert message is the Italian text "Impossibile leggere /etc/hosts."
+
+### Requirement: Write when the main window opens
+
+When the main window opens, as it does at launch, Host Flow SHALL rewrite the block from the stored profiles when the system component is installed, so that /etc/hosts matches the profiles even if it changed while Host Flow was not running. When the component is missing this write MUST be skipped without showing the install prompt.
+
+#### Scenario: Launch with component installed
+
+- **GIVEN** the system component is installed
+- **AND** the block in /etc/hosts was edited by hand while Host Flow was not running
+- **WHEN** Host Flow launches and its main window opens
+- **THEN** the block is rewritten from the stored profiles
+
+#### Scenario: Launch without component
+
+- **GIVEN** the system component is not installed
+- **WHEN** Host Flow launches and its main window opens
+- **THEN** /etc/hosts is not written
+- **AND** no install prompt appears
+
+### Requirement: Pending write at quit
+
+When Host Flow quits with the main window open and a write still scheduled, it SHALL start that write at once instead of dropping it. Host Flow does not wait for that write to finish before exiting, so the change may reach /etc/hosts only at the next opening of the main window.
+
+#### Scenario: Quit right after a change
+
+- **GIVEN** the system component is installed and the main window is open
+- **AND** the user activated a profile less than 500 ms ago
+- **WHEN** the user quits Host Flow
+- **THEN** the write starts immediately
+- **AND** if the process exits before the write completes, the profile's records reach /etc/hosts the next time the main window opens
+
+### Requirement: Default profile follows external edits
+
+While the main window is open, Host Flow SHALL watch /etc/hosts and, about 300 ms after the last change made by someone else, SHALL reconcile the records of the Default profile with the standard macOS system entries found outside the managed block: an entry missing from the Default profile is added, an entry commented or uncommented outside the block changes the record's enabled state, and a Default record whose entry no longer appears outside the block is removed. Custom lines added outside the block MUST NOT change any profile. Edits made inside the block MUST NOT be read back: the next write overwrites them. Watching SHALL continue when an editor saves /etc/hosts by replacing the file.
+
+#### Scenario: System entry commented by hand
+
+- **GIVEN** the line `255.255.255.255 broadcasthost` outside the block
+- **WHEN** another program comments it as `# 255.255.255.255 broadcasthost`
+- **THEN** the matching record of the Default profile becomes disabled
+
+#### Scenario: System entry removed by hand
+
+- **WHEN** another program deletes the line `::1 localhost` outside the block
+- **THEN** the record `::1 localhost` disappears from the Default profile
+
+#### Scenario: Custom line added outside the block
+
+- **WHEN** another program appends `192.168.1.10 nas.home` outside the block
+- **THEN** no profile changes
+
+#### Scenario: Edit inside the block
+
+- **GIVEN** the active profile "Dev" with the enabled record `127.0.0.1 app.local`
+- **WHEN** another program comments that record inside the block
+- **THEN** "Dev" does not change
+- **AND** the next write restores `127.0.0.1 app.local`
+
+#### Scenario: File replaced by an editor
+
+- **WHEN** an editor saves /etc/hosts by replacing the file, with a system entry commented
+- **THEN** the matching record of the Default profile becomes disabled
+
+### Requirement: Own writes are not treated as external edits
+
+A change to /etc/hosts MUST NOT trigger the reconciliation of the Default profile while Host Flow is writing, nor when the file's modification time is within 2 seconds of Host Flow's last successful write, so that Host Flow does not react to its own writes.
+
+#### Scenario: Own write
+
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the Default profile is not reconciled because of that write
+
+#### Scenario: External edit right after an own write
+
+- **GIVEN** Host Flow wrote /etc/hosts less than 2 seconds ago
+- **WHEN** another program comments a system entry outside the block
+- **THEN** the Default profile does not change until a later external edit of the file
+
+### Requirement: Clean /etc/hosts
+
+Settings → Advanced SHALL offer "Clean /etc/hosts" with a Clean button, disabled when /etc/hosts holds no managed block and while a write is in progress. Clean SHALL ask for confirmation with the message "All Host Flow profiles and their records will be removed. The managed block will be removed from /etc/hosts. This action is irreversible." and the buttons Cancel and Remove. Remove SHALL delete every user profile with its records, make the Default profile active, cancel any scheduled write and remove from /etc/hosts the lines from the opening to the closing marker together with one blank line right before them, leaving every other line as it is. When the system component is missing, the profiles SHALL still be deleted and the install prompt SHALL appear instead of the removal.
+
+#### Scenario: Clean confirmed
+
+- **GIVEN** /etc/hosts holds a managed block preceded by a blank line
+- **AND** the user profiles "Dev" and "Staging"
+- **WHEN** the user chooses Clean and then Remove
+- **THEN** "Dev" and "Staging" no longer exist and the Default profile is active
+- **AND** the block and the blank line before it are gone from /etc/hosts
+
+#### Scenario: Clean cancelled
+
+- **WHEN** the user chooses Clean and then Cancel
+- **THEN** neither the profiles nor /etc/hosts change
+
+#### Scenario: No block to clean
+
+- **GIVEN** /etc/hosts holds no managed block
+- **WHEN** the user opens Settings
+- **THEN** the Clean button is disabled
+
+#### Scenario: Clean without the component
+
+- **GIVEN** the system component is not installed
+- **WHEN** the user confirms Clean
+- **THEN** every user profile is deleted
+- **AND** the install prompt appears
+- **AND** once the component is installed, /etc/hosts gets a block holding only the markers and the warning lines instead of losing it
+
+#### Scenario: Block written again after Clean
+
+- **GIVEN** the user cleaned /etc/hosts
+- **WHEN** the main window opens again or a profile changes
+- **THEN** a block holding only the markers and the warning lines is written back
+
+#### Scenario: Section description contradicts the action
+
+- **GIVEN** the Advanced section shows under "Clean /etc/hosts" the text "Removes the block managed by Host Flow. Profiles will not be deleted."
+- **WHEN** the user confirms Clean
+- **THEN** every user profile and its records are deleted
+
+## Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant HF as Host Flow
+    participant SC as System component
+    participant H as /etc/hosts
+    actor Other as Other program
+    User->>HF: change a profile or a record
+    Note over HF: wait 500 ms, restarted by each newer change
+    HF->>H: read current content
+    HF->>SC: content with the block replaced
+    SC->>H: write
+    H-->>HF: file changed
+    Note over HF: own write, ignored
+    Other->>H: edit outside the block
+    H-->>HF: file changed
+    Note over HF: wait 300 ms
+    HF->>H: read system entries outside the block
+    Note over HF: Default profile reconciled
+```

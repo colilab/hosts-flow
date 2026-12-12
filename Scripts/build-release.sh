@@ -9,7 +9,7 @@ set -euo pipefail
 # Required env vars:
 #   HOSTFLOW_PRIVATE_KEY          Ed25519 key for the helper CDHash manifest.
 #   HOSTFLOW_SPARKLE_PRIVATE_KEY  EdDSA key for Sparkle update signing.
-# The two keys are deliberately distinct (see docs/release.md §9).
+# The two keys are deliberately distinct (see docs/architecture.md § Integrations, Sparkle).
 
 if [[ -z "${HOSTFLOW_PRIVATE_KEY:-}" ]]; then
   echo "ERROR: HOSTFLOW_PRIVATE_KEY env var is required" >&2
