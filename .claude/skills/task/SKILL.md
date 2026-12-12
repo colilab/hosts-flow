@@ -221,9 +221,9 @@ Then **ask the user to judge them** (in Italian): a numbered list carrying, for 
 
 ### Step 9 — Update the changelog
 
-Prepend an entry to the root `CHANGELOG.md`, inserted **above the topmost `## [` entry** (i.e. directly under the `# Changelog` intro blurb) — never appended at the bottom. Use `Edit` (or `Read` → in-memory splice → `Write`); never `cat >>`. Always write changelog entries in English.
+Prepend an entry to the root `CHANGELOG.md`, inserted **directly under the `# Changelog` intro blurb** — above the topmost `## [` entry **and above any `**═══ vX.Y.Z — released YYYY-MM-DD ═══**` delimiter** sitting there (right after a release the delimiter is the first thing under the blurb, and an entry written below it would land in the version already released) — never appended at the bottom. Use `Edit` (or `Read` → in-memory splice → `Write`); never `cat >>`. Always write changelog entries in English.
 
-Do **not** add a version delimiter line — just add the dated entry at the top.
+Do **not** add a version delimiter line — develop (`pre`) and quality (`rc`) versions get no delimiter, and `Scripts/release.sh` (stable `rel` and `fix` releases on `main`) and `Scripts/full-release.sh` auto-stamp the `**═══ vX.Y.Z — released YYYY-MM-DD ═══**` line through `Scripts/stamp-changelog.sh`. Just add the dated entry at the top.
 
 ```markdown
 ## [<YYYY-MM-DD>] — <short title>
