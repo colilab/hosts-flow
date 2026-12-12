@@ -1,5 +1,7 @@
 # Changelog
 
+**═══ v1.0.9 — released 2026-06-11 ═══**
+
 ## [2026-06-11] — Harden privileged helper installer against stale launchd state
 
 **Type:** bugfix
@@ -15,6 +17,8 @@ A user installing via Homebrew hit `Bootstrap failed: 5: Input/output error` whe
 ### Files modified
 - `HostFlow/Helpers/HelperInstaller.swift` — rewrote the install/uninstall scripts (bootout-by-label, bounded wait, forced permissions, post-bootstrap verification); added `refreshStatusVerified()` and `isRegistered()`; documented `refreshStatus()` as the fast file-only check; install/uninstall now set status via the verified check.
 - `HostFlow/Views/Settings/HelperSettingsSection.swift` — Settings `.task` now calls `refreshStatusVerified()` so the displayed status reflects the real launchd registration, not just file presence.
+
+**═══ v1.0.8 — released 2026-05-26 ═══**
 
 ## [2026-05-26] — Fix custom records duplicated across Default and Imported profiles on first run
 
@@ -53,6 +57,8 @@ On macOS Sequoia Apple removed the right-click→Open Gatekeeper bypass, so user
 - Create and seed `colilab/homebrew-tap` with the initial `Casks/hostflow.rb` (one-time).
 - Generate the `TAP_REPO_TOKEN` PAT and add it to this repo's Actions secrets.
 
+**═══ v1.0.7 — released 2026-05-25 ═══**
+
 ## [2026-05-25] — First-run onboarding to organize existing /etc/hosts records
 
 **Type:** feature
@@ -82,6 +88,8 @@ On a fresh install, all `/etc/hosts` entries (system + custom) landed in a singl
 - `HostFlow/Resources/Localizable.xcstrings` — 26 new keys (en + it) covering wizard, popover, and the new `common.button.back`.
 - `HostFlow/HostFlow.xcodeproj/project.pbxproj` — registered the 5 new Swift files in the appropriate groups and the HostFlow Sources build phase.
 
+**═══ v1.0.6 — released 2026-05-21 ═══**
+
 ## [2026-05-21] — DMG drag-to-Applications installer
 
 **Type:** chore
@@ -95,6 +103,12 @@ On a fresh install, all `/etc/hosts` entries (system + custom) landed in a singl
 ### Files modified
 - `Scripts/build-release.sh` — preflight check for `create-dmg`; DMG creation rewritten with staging dir + `create-dmg` layout flags.
 - `docs/release.md` — prerequisites table + brew install line; release-script contract step 6; closing packaging note.
+
+**═══ v1.0.5 — released 2026-05-21 ═══**
+
+**═══ v1.0.4 — released 2026-05-21 ═══**
+
+**═══ v1.0.3 — released 2026-05-21 ═══**
 
 ## [2026-05-21] — Make the binary-hash manifest Sparkle-compatible
 
@@ -118,6 +132,10 @@ Sparkle rejected every downloaded update with "improperly signed and could not b
 - Sanity test on the built `HostFlow.app`: ran `sign-manifest.sh` with a throwaway Ed25519 key → `codesign --verify --deep --strict` reported `valid on disk` / `satisfies its Designated Requirement` (previously failed with "a sealed resource is missing or invalid"); the region hash computed **after** pass 2 equals the hash written to the manifest **before** pass 2 — confirming the signed region is stable across re-signing.
 - **End-to-end Sparkle update confirmed working.** A real release built with the region-hash manifest is detected, downloaded and installed in-app by Sparkle from an already-installed copy — no "improperly signed" error — and the privileged daemon still authorises the updated app (`/etc/hosts` writes succeed after the update).
 - Process note found during the end-to-end test: Sparkle compares `CFBundleVersion` (`CURRENT_PROJECT_VERSION`), so it **must be incremented for every release**. A build that reused the previous `CURRENT_PROJECT_VERSION` was correctly seen by Sparkle as "no update available"; bumping the build number resolved it. Documented in `docs/release.md` §9.4.
+
+**═══ v1.0.2 — released 2026-05-20 ═══**
+
+**═══ v1.0.1 — released 2026-05-20 ═══**
 
 ## [2026-05-20] — Manual & automatic update check (Sparkle)
 
@@ -187,6 +205,8 @@ Sparkle rejected every downloaded update with "improperly signed and could not b
 ### Files modified
 - `HostFlow/Stores/ProfileStore.swift` — added `applyOnLaunch(context:)`.
 - `HostFlow/App/ContentView.swift` — invoke `applyOnLaunch` during the initial `.task`.
+
+**═══ v1.0.0 — released 2026-05-15 ═══**
 
 ## [2026-05-15] — Import JSON archive with merge/replace modes
 
