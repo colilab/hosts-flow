@@ -4,6 +4,27 @@ Difetti emersi durante la costruzione della documentazione viva (lettura del cod
 
 Riferimenti al codice relativi a `HostFlow/` salvo dove indicato.
 
+## Piano delle task
+
+I difetti aperti sono raggruppati in 8 task, ognuna su un'area di codice e una capability, da fare in quest'ordine. Ogni task parte con `/task` citando il proprio numero, ad esempio `/task Task 1 di .task/defects.md`. Nella loro task, i difetti **da verificare** si confermano per primi eseguendo l'app: uno che non si riproduce esce dalla task.
+
+| # | Task | Difetti | Capability | Tipo | Da verificare | Stato |
+|---|---|---|---|---|---|---|
+| 1 | **Import JSON sicuro e completo** — validazione di IP e hostname, riscrittura di `/etc/hosts` dopo Sostituisci, plurale del conteggio | 2, 9, 24 | import-export | bugfix | — | da fare |
+| 2 | **Integrità del blocco gestito** — marker invertiti, marker di apertura orfano, rinomina senza riscrittura, "Pulisci" con helper mancante, blocco vuoto che ricompare, descrizione falsa di "Pulisci", permessi del file | 1, 6, 8, 10, 11, 21, 26 | hosts-file-sync | bugfix | 1, 21 | da fare |
+| 3 | **Onboarding senza perdite** — hostname non valido, righe aggiunte a wizard aperto, duplicati senza helper, commenti che iniziano con un IP, messaggio di "Inizia da zero", nome "Default", anteprima delle voci di sistema | 3, 4, 5, 7, 27, 30, 32 | first-run-onboarding | bugfix | — | da fare |
+| 4 | **Componente di sistema** — rifiuto del chiamante invisibile, helper non aggiornato, servizio fantasma, risorsa mancante, testo della richiesta admin, timeout XPC, install sincrono | 14–20 | privileged-helper | bugfix | 20 | da fare |
+| 5 | **Lavoro d'avvio fuori dalla finestra** — task d'avvio, watcher, flush all'uscita e alert fuori da `ContentView`; eco basata sull'mtime; ⌘Q e ⌘, | 12, 13, 34, 35 | hosts-file-sync, menu-bar | bugfix (con refactor) | 34, 35 | da fare |
+| 6 | **Lingua dell'app ovunque** — `String(localized:)` che segue la lingua scelta, errori nel catalogo, voci non tradotte, errore dell'avvio al login | 22, 23, 25, 28 | app-settings | bugfix | — | da fare |
+| 7 | **Profili nella sidebar** — rinomina duplicata senza messaggio, selezione dopo un'eliminazione, stato di ricerca e ordinamento al cambio di profilo | 29, 31, 33 | profile-management | bugfix | 33 | da fare |
+| 8 | **Pulizia repo** — script e release (suggerimento di `publish.sh`, messaggio di `full-release.sh`, "CDHash" nei commenti, hardened runtime, commento del cask, `*.key` in `.gitignore`) e codice morto | 36–42 | — | chore | 39 | da fare |
+
+**Note:**
+- **Le task 1, 2 e 3 vengono prima:** la 1 chiude l'iniezione di righe in `/etc/hosts`, la 2 e la 3 i crash e le perdite di dati.
+- **Il difetto 23** (errori fuori dal catalogo) sta tutto nella task 6, anche se in parte riguarda l'helper: la task 4 cambia il comportamento, la 6 i testi.
+- **La task 5 viene dopo la 2:** sposta la sequenza d'avvio e tocca la stessa logica di scrittura.
+- **Il difetto 0** è già risolto e non ha una task.
+
 ## Critici — crash, sicurezza, perdita di dati
 
 0. ~~**Capita che spariscano tutti gli host configurati**~~ — **risolto**: database in un file riservato a Host Flow (separato per le build Debug), copie JSON automatiche delle ultime 10 versioni dei profili e ripristino silenzioso all'avvio; vedi capability `profile-persistence`. Senza migrazione dal vecchio `default.store`. Analisi originale (segnalato dall'utente, causa non confermata): Tutti i profili utente e i loro record scompaiono.
