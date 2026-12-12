@@ -153,7 +153,7 @@ Uninstall… SHALL ask for confirmation with the title "Uninstall the system com
 
 ### Requirement: Atomic write with a single backup
 
-For every write the component SHALL first copy the current /etc/hosts to /etc/hosts.hostflow.bak, replacing the previous backup, so a single rollback target exists: the file as it was before the most recent write. It SHALL then replace /etc/hosts with the content sent by Host Flow in one atomic step, so any process reading /etc/hosts sees either the old or the new file and never a partial one, and the new file SHALL be owned by root, group wheel, with mode 0644. When the write fails, /etc/hosts SHALL stay unchanged and the error SHALL be returned to Host Flow, which shows the write-error alert.
+For every write the component SHALL first copy /etc/hosts as it is to /etc/hosts.hostflow.bak, replacing the previous backup, so a single rollback target exists: the file as it was before the most recent write. It SHALL then replace /etc/hosts with the content sent by Host Flow in one atomic step, so any process reading /etc/hosts sees either the old or the new file and never a partial one. The new file SHALL be owned by root, group wheel, with mode 0644, whatever the owner and mode of the file it replaces. When the write fails, /etc/hosts SHALL stay unchanged and the error SHALL be returned to Host Flow, which shows the write-error alert.
 
 #### Scenario: Successful write
 
@@ -161,6 +161,12 @@ For every write the component SHALL first copy the current /etc/hosts to /etc/ho
 - **WHEN** Host Flow writes new content
 - **THEN** /etc/hosts.hostflow.bak holds the previous content of /etc/hosts
 - **AND** /etc/hosts holds the new content, owned by root:wheel with mode 0644
+
+#### Scenario: Different mode on the previous file
+
+- **GIVEN** /etc/hosts has mode 0600
+- **WHEN** Host Flow writes new content
+- **THEN** /etc/hosts holds the new content, owned by root:wheel with mode 0644
 
 #### Scenario: Two writes in a row
 

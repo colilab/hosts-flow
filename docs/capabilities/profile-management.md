@@ -96,7 +96,7 @@ The "New profile" button at the bottom of the sidebar SHALL open the "New profil
 
 ### Requirement: Inline profile rename
 
-Rename in the context menu of an editable profile SHALL turn its sidebar row into a text field holding the current name. Return or moving the focus away SHALL commit the name trimmed of leading and trailing spaces; Esc SHALL cancel. An empty name, or one equal to the current name, SHALL leave the profile unchanged. A name that differs from the current one only in case SHALL be accepted. A name equal, ignoring case, to another profile's name MUST NOT be applied: today the edit is cancelled with no message. A rename SHALL NOT by itself rewrite `/etc/hosts`: an active profile keeps its old name in the managed block until the next write caused by another change.
+Rename in the context menu of an editable profile SHALL turn its sidebar row into a text field holding the current name. Return or moving the focus away SHALL commit the name trimmed of leading and trailing spaces; Esc SHALL cancel. An empty name, or one equal to the current name, SHALL leave the profile unchanged. A name that differs from the current one only in case SHALL be accepted. A name equal, ignoring case, to another profile's name MUST NOT be applied: the edit is cancelled with no message. The same holds for a name that mimics a marker of the managed block. Renaming an active profile SHALL rewrite /etc/hosts through the debounced write that follows every change, so that the block carries the new name. Renaming an inactive profile MUST NOT write /etc/hosts.
 
 #### Scenario: Rename committed
 
@@ -129,12 +129,23 @@ Rename in the context menu of an editable profile SHALL turn its sidebar row int
 - **THEN** the sidebar shows "Staging"
 - **AND** no message tells the user why the name was refused
 
+#### Scenario: Name that mimics a marker
+
+- **GIVEN** a profile "Dev"
+- **WHEN** the user renames it to `host flow end` and presses Return
+- **THEN** the sidebar shows "Dev"
+
 #### Scenario: Rename of an active profile
 
-- **GIVEN** an active profile "Dev" written in the managed block of `/etc/hosts`
+- **GIVEN** an active profile "Dev" written in the managed block of /etc/hosts
 - **WHEN** the user renames it to `Development`
-- **THEN** the managed block still names the profile "Dev"
-- **AND** it names "Development" only after the next change that rewrites `/etc/hosts`
+- **THEN** after the debounced write the block holds `# --- Development ---` and no longer `# --- Dev ---`
+
+#### Scenario: Rename of an inactive profile
+
+- **GIVEN** an inactive profile "Prod"
+- **WHEN** the user renames it to `Production`
+- **THEN** /etc/hosts is not written
 
 ### Requirement: Profile duplication
 
@@ -252,3 +263,30 @@ The sidebar SHALL select one profile at a time, and the detail area SHALL show t
 
 - **WHEN** no profile is selected in the sidebar
 - **THEN** the detail area shows "Select a profile"
+
+### Requirement: Names that mimic a marker
+
+A profile name MUST NOT be accepted when its header line in the managed block, `# --- <name> ---`, would equal a marker of the block ignoring case, that is when the name is "Host Flow Start" or "Host Flow End" written in any case. The "New profile" sheet, the sheet that imports a hosts file and the "Profile name" field of the preview step of the first-run wizard SHALL show "This name is reserved by Host Flow." under the field. With that name the confirm button SHALL stay disabled. A name that contains those words but does not equal a marker SHALL be accepted.
+
+#### Scenario: New profile
+
+- **WHEN** the user types `Host Flow End` in the "New profile" sheet
+- **THEN** the sheet shows "This name is reserved by Host Flow."
+- **AND** Create is disabled
+
+#### Scenario: Import from a hosts file
+
+- **WHEN** the user types `host flow start` as the name in the sheet that imports a hosts file
+- **THEN** the sheet shows "This name is reserved by Host Flow."
+- **AND** Import is disabled
+
+#### Scenario: First-run wizard
+
+- **WHEN** the user types `Host Flow End` in "Profile name" in the preview step of the wizard
+- **THEN** the step shows "This name is reserved by Host Flow."
+- **AND** Continue is disabled
+
+#### Scenario: Similar name
+
+- **WHEN** the user types `Host Flow Ending` in the "New profile" sheet
+- **THEN** no message appears and Create is enabled

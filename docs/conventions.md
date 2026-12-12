@@ -27,7 +27,7 @@
 
 - **The helper exposes only `writeHosts(content:reply:)`** — every method of a daemon running as root is attack surface, so it does one thing only.
 - **The helper never parses or validates the content: the app builds the whole file and validates IPs and hostnames with `HostValidator` before sending it** — the code that runs as root stays minimal.
-- **Set mode `0644` and owner `root:wheel` on the temp file before renaming it onto `/etc/hosts`** — the published file is never, even for an instant, mode `0600` or owned by a user.
+- **Set mode `0644` and owner `root:wheel` on the temp file before renaming it onto `/etc/hosts`, and swap it in with `replaceItemAt` and the `.usingNewMetadataOnly` option** — the published file is never, even for an instant, mode `0600` or owned by a user, and with its default options `replaceItemAt` copies the old file's metadata over the temp file's.
 - **Use public API only, no SPI or private API (such as `NSXPCConnection.auditToken` or `xpc_connection_get_audit_token`)** — private API is fragile across major macOS releases.
 - **Values from bundle resources (`Info.plist`, the string catalogs, assets) are display-only and never drive paths, shell commands, URLs, AppleScript input or authorization; such constants live in Swift source** — the helper hashes only the executable, so whoever can write `Contents/Resources` or `Info.plist` still passes caller verification.
 - **Change `HostFlow/Helper/CallerVerification.swift` and `Scripts/macho-region-hash.py` together** — the hash the daemon computes at runtime must equal the one the build writes into the manifest, or every Release caller is rejected.

@@ -8,6 +8,14 @@ struct FirstRunPreviewView: View {
     let onBack: () -> Void
     let onApply: () -> Void
 
+    private var trimmedName: String {
+        profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var nameIsReserved: Bool {
+        HostsFileManager.profileNameCollidesWithMarker(trimmedName)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -30,6 +38,11 @@ struct FirstRunPreviewView: View {
                     .foregroundStyle(.secondary)
                 TextField("onboarding.first_run.preview.profile_name.placeholder", text: $profileName)
                     .textFieldStyle(.roundedBorder)
+                if nameIsReserved {
+                    Text("profile.name.error.reserved")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -65,7 +78,7 @@ struct FirstRunPreviewView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
-                .disabled(profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(trimmedName.isEmpty || nameIsReserved)
             }
         }
         .padding(24)

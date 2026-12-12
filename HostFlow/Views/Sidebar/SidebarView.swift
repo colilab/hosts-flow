@@ -219,7 +219,8 @@ private struct ProfileRowView: View {
 
     private func commit() {
         let trimmed = draftName.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty || trimmed == profile.name {
+        if trimmed.isEmpty || trimmed == profile.name
+            || HostsFileManager.profileNameCollidesWithMarker(trimmed) {
             onEndEdit()
             return
         }
@@ -232,6 +233,9 @@ private struct ProfileRowView: View {
         }
         profile.name = trimmed
         try? context.save()
+        if profile.isActive {
+            store.scheduleWrite(context: context)
+        }
         onEndEdit()
     }
 }

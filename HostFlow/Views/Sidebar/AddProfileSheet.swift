@@ -19,6 +19,9 @@ struct AddProfileSheet: View {
         if normalized.contains(trimmed.lowercased()) {
             return String(localized: "profile.add.error.duplicate")
         }
+        if HostsFileManager.profileNameCollidesWithMarker(trimmed) {
+            return String(localized: "profile.name.error.reserved")
+        }
         return nil
     }
 

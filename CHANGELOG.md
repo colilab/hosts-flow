@@ -1,5 +1,52 @@
 # Changelog
 
+## [2026-12-12] — Keep the managed block of /etc/hosts intact
+
+**Type:** bugfix
+
+### Context
+Several cases left the managed block of `/etc/hosts` wrong or made it fail:
+- **Reversed markers:** a closing marker above the opening one crashed Host Flow on every write, the launch write included.
+- **Opening marker only:** the next write deleted the user's lines.
+- **Rename:** renaming an active profile left its old name in the block.
+- **Clean /etc/hosts:**
+  - without the system component, it wrote an empty block after the install instead of removing it;
+  - after Clean, the empty block came back on the next write;
+  - its description said the profiles were kept, but they are deleted.
+- **File mode:** the component gave the new file the mode and owner of the one it replaced.
+- **Profile names:** a profile named "Host Flow End" or "Host Flow Start" wrote a fake marker.
+
+### Changes
+- **Valid block:** a write trusts the markers only as a valid pair: exactly one opening and one closing marker line, in that order.
+- **Broken markers** (reversed, orphaned or repeated):
+  - every marker line is dropped and a new block is appended;
+  - the records that follow a `# --- <name> ---` header are commented out, up to the next blank line, so they stop resolving;
+  - no other line is deleted.
+- **No active user profile:** a write removes the block, with the blank line before it, instead of writing it empty. This also fixes Clean without the component and the block coming back after Clean.
+- **Rename:** renaming an active profile schedules the debounced write; renaming an inactive one does not write.
+- **Reserved names:**
+  - the "New profile" sheet, the hosts-file import sheet and the first-run preview reject a name that mimics a marker (case-insensitive). They show "This name is reserved by Host Flow." and disable the confirm button;
+  - the inline rename cancels such a name silently, as it does for a taken name.
+- **File mode:** the system component swaps the new `/etc/hosts` in with `.usingNewMetadataOnly`, so the file is always 0644 root:wheel. An app update does not replace the installed component: reinstall it from Settings → System component to get this fix.
+- **Clean description:** it now reads "Deletes all Host Flow profiles and removes the managed block from /etc/hosts."
+- **Review findings:**
+  - **Fixed:** records of a broken block stayed active outside it, and neither deactivating the profile nor Clean removed them. They are now commented out. Accepted risk: a line the user typed right under such a header is commented out too.
+  - **Left open:** a profile saved before the name checks with a marker-like (or empty) name makes every backup that contains it unreadable for the restore, and the user's own export cannot be imported again.
+  - **Not changed by this fix:** after a restore from backups, or on the first launch on the new store, the profiles are inactive, so the launch write removes the block. Before this fix it wrote an empty block, so the records were dropped from `/etc/hosts` the same way.
+- **Known limit:** a profile already stored with a marker-like name still writes a fake marker into the block.
+
+### Files modified
+- `HostFlow/Helpers/HostsFileManager.swift` — marker pair analysis, repair of broken markers with records commented out, block removed when no user profile is active
+- `HostFlow/Helper/HelperService.swift` — `replaceItemAt` with `.usingNewMetadataOnly`
+- `HostFlow/Views/Sidebar/SidebarView.swift` — rename rejects marker-like names and schedules a write for an active profile
+- `HostFlow/Views/Sidebar/AddProfileSheet.swift`, `HostFlow/Views/Settings/ImportProfileSheet.swift`, `HostFlow/Views/Onboarding/FirstRunPreviewView.swift` — reserved-name message and disabled confirm button
+- `HostFlow/Resources/Localizable.xcstrings` — new `profile.name.error.reserved`, new text for `settings.advanced.reset.description` (en, it)
+- `docs/capabilities/hosts-file-sync.md` — active profiles and block removal, block placement and repair, Clean /etc/hosts
+- `docs/capabilities/privileged-helper.md` — mode and owner of the written file
+- `docs/capabilities/profile-management.md` — inline rename, names that mimic a marker
+- `docs/architecture.md` — write path, rename, marker-name invariant, helper write
+- `docs/conventions.md` — `replaceItemAt` option for the helper write
+
 ## [2026-12-12] — Validate JSON imports and rewrite /etc/hosts after Replace
 
 **Type:** bugfix

@@ -1679,6 +1679,22 @@
         }
       }
     },
+    "profile.name.error.reserved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name is reserved by Host Flow."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo nome è riservato a Host Flow."
+          }
+        }
+      }
+    },
     "profile.seed.default.name" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2131,13 +2147,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes the block managed by Host Flow. Profiles will not be deleted."
+            "value" : "Deletes all Host Flow profiles and removes the managed block from /etc/hosts."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rimuove il blocco gestito da Host Flow. I profili non saranno cancellati."
+            "value" : "Elimina tutti i profili di Host Flow e rimuove il blocco gestito da /etc/hosts."
           }
         }
       }

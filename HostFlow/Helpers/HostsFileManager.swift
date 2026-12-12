@@ -43,18 +43,17 @@ final class HostsFileManager {
         return try parse(raw)
     }
 
+    /// Writes the block of the active user profiles, or removes the block when none is active.
     func write(profiles: [Profile]) async throws {
         let current = try readRaw()
-        let block = buildBlock(from: profiles)
-        let updated = replaceBlock(in: current, with: block)
+        let updated = replaceBlock(in: current, with: buildBlock(from: profiles))
         try await HostsXPCClient.shared.writeHosts(updated)
     }
 
     func pruneUnmanagedKeepingSystem(profiles: [Profile]) async throws {
         let current = try readRaw()
         let pruned = pruneUnmanaged(current)
-        let block = buildBlock(from: profiles)
-        let updated = replaceBlock(in: pruned, with: block)
+        let updated = replaceBlock(in: pruned, with: buildBlock(from: profiles))
         try await HostsXPCClient.shared.writeHosts(updated)
     }
 
@@ -78,25 +77,24 @@ final class HostsFileManager {
 
     func removeManagedBlock() async throws {
         let current = try readRaw()
-        let stripped = stripBlock(from: current)
-        try await HostsXPCClient.shared.writeHosts(stripped)
+        try await HostsXPCClient.shared.writeHosts(replaceBlock(in: current, with: nil))
     }
 
-    private func stripBlock(from content: String) -> String {
-        var lines = content.components(separatedBy: "\n")
-        guard let startIdx = lines.firstIndex(of: blockStart),
-              let endIdx = lines.firstIndex(of: blockEnd),
-              startIdx < endIdx else {
-            return content
-        }
+    private enum MarkerLayout {
+        case none
+        case valid(start: Int, end: Int)
+        case broken
+    }
 
-        var removeFrom = startIdx
-        if removeFrom > 0, lines[removeFrom - 1].isEmpty {
-            removeFrom -= 1
+    /// A block is valid only with exactly one opening and one closing marker line, in that order.
+    private func markerLayout(of lines: [String]) -> MarkerLayout {
+        let starts = lines.indices.filter { lines[$0] == blockStart }
+        let ends = lines.indices.filter { lines[$0] == blockEnd }
+        if starts.isEmpty && ends.isEmpty { return .none }
+        if starts.count == 1, ends.count == 1, starts[0] < ends[0] {
+            return .valid(start: starts[0], end: ends[0])
         }
-
-        lines.removeSubrange(removeFrom...endIdx)
-        return lines.joined(separator: "\n")
+        return .broken
     }
 
     private func readRaw() throws -> String {
@@ -134,11 +132,13 @@ final class HostsFileManager {
         }
     }
 
-    private func buildBlock(from profiles: [Profile]) -> String {
-        var lines = [blockStart, warningLine1, warningLine2]
+    /// The managed block, or nil when no user profile is active and the block must be removed.
+    private func buildBlock(from profiles: [Profile]) -> String? {
         let activeProfiles = profiles
             .filter { $0.isActive && !$0.isReadOnly }
             .sorted { $0.order < $1.order }
+        guard !activeProfiles.isEmpty else { return nil }
+        var lines = [blockStart, warningLine1, warningLine2]
         for profile in activeProfiles {
             lines.append("")
             lines.append("# --- \(profile.name) ---")
@@ -222,17 +222,55 @@ final class HostsFileManager {
         return "\(prefix)\(ip) \(kept.joined(separator: " "))\(suffix)"
     }
 
-    private func replaceBlock(in content: String, with block: String) -> String {
-        var lines = content.components(separatedBy: "\n")
+    /// Drops every marker line and comments out the records left under a profile header
+    /// (`# --- <name> ---`, up to the next blank or marker line), so the hosts of a broken block
+    /// stop resolving instead of living on outside the block. No line is deleted but the markers.
+    private func disarmBrokenBlock(_ lines: [String]) -> [String] {
+        var result: [String] = []
+        var underHeader = false
+        for line in lines {
+            if line == blockStart || line == blockEnd {
+                underHeader = false
+                continue
+            }
+            if line.hasPrefix("# --- ") && line.hasSuffix(" ---") {
+                underHeader = true
+            } else if line.trimmingCharacters(in: .whitespaces).isEmpty {
+                underHeader = false
+            } else if underHeader && !line.hasPrefix("#") {
+                result.append("# " + line)
+                continue
+            }
+            result.append(line)
+        }
+        return result
+    }
 
-        if let startIdx = lines.firstIndex(of: blockStart),
-           let endIdx = lines.firstIndex(of: blockEnd) {
-            lines.replaceSubrange(startIdx...endIdx, with: block.components(separatedBy: "\n"))
-        } else {
-            lines.append("")
-            lines.append(contentsOf: block.components(separatedBy: "\n"))
+    /// Puts `block` in place of a valid block, or removes the block when `block` is nil.
+    /// With misplaced markers (reversed, orphaned, repeated) the broken block is disarmed first.
+    private func replaceBlock(in content: String, with block: String?) -> String {
+        var lines = content.components(separatedBy: "\n")
+        let blockLines = block?.components(separatedBy: "\n")
+
+        switch markerLayout(of: lines) {
+        case let .valid(start, end):
+            if let blockLines {
+                lines.replaceSubrange(start...end, with: blockLines)
+            } else {
+                let removeFrom = start > 0 && lines[start - 1].isEmpty ? start - 1 : start
+                lines.removeSubrange(removeFrom...end)
+            }
+            return lines.joined(separator: "\n")
+        case .broken:
+            lines = disarmBrokenBlock(lines)
+        case .none:
+            break
         }
 
+        if let blockLines {
+            lines.append("")
+            lines.append(contentsOf: blockLines)
+        }
         return lines.joined(separator: "\n")
     }
 }

@@ -24,7 +24,7 @@ The managed block SHALL open with the line `# --- Host Flow Start ---`, followed
 
 ### Requirement: Only active user profiles reach the block
 
-The block SHALL hold the active profiles only, in the order they have in the sidebar, and several active profiles SHALL be written one after the other. An inactive profile MUST NOT produce any line, not even a commented one. The Default profile MUST NOT be written in the block, because its entries already live in /etc/hosts outside it. With no active user profile the block SHALL still be written, holding only the markers and the warning lines.
+The block SHALL hold the active profiles only, in the order they have in the sidebar, written one after the other. An inactive profile MUST NOT produce any line, not even a commented one. The Default profile MUST NOT be written in the block, because its entries already live in /etc/hosts outside it. When no user profile is active, a write SHALL remove the block from /etc/hosts instead of writing it empty: the lines from the opening to the closing marker go away together with one blank line right before them. A write MUST NOT add a block when there is none.
 
 #### Scenario: Several active profiles
 
@@ -47,37 +47,80 @@ The block SHALL hold the active profiles only, in the order they have in the sid
 #### Scenario: No active user profile
 
 - **GIVEN** every user profile is inactive
+- **AND** /etc/hosts holds a managed block preceded by a blank line
 - **WHEN** Host Flow writes /etc/hosts
-- **THEN** the block holds only the opening marker, the two warning lines and the closing marker
+- **THEN** the block and the blank line before it are gone
+- **AND** every other line of /etc/hosts stays as it was
+
+#### Scenario: No active profile and no block
+
+- **GIVEN** every user profile is inactive and /etc/hosts holds no managed block
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** /etc/hosts still holds no managed block
 
 ### Requirement: Placement of the block in /etc/hosts
 
-A write SHALL replace the lines from the first line equal to the opening marker through the first line equal to the closing marker with the new block, and MUST leave every other line of /etc/hosts as it is. A marker counts only as an exact whole line. When either marker is missing, the new block SHALL be appended at the end of the file after one blank line.
+A marker counts only as a whole line identical to the marker. /etc/hosts holds a valid block when it has exactly one opening and one closing marker line, with the opening one first. A write SHALL replace the lines from the opening to the closing marker of a valid block with the new block. It MUST NOT change any other line of /etc/hosts. With no marker line at all, the new block SHALL be appended at the end of the file after one blank line. With any other combination of markers, the write SHALL remove every marker line and SHALL turn into a comment every active record that follows a profile header `# --- <name> ---`, up to the first blank line or marker line, so that the records of the broken block stop taking effect; every other line SHALL stay as it is. It SHALL then append the new block after one blank line, when there is a block to write. Those combinations are: the closing marker before the opening one, one marker without the other, more than one opening or more than one closing marker. In none of these cases SHALL Host Flow terminate or delete lines that are not markers.
 
 #### Scenario: Block already present
 
-- **GIVEN** /etc/hosts holds the system entries, a custom line `192.168.1.10 nas.home` and a managed block
+- **GIVEN** /etc/hosts holds the system entries, a custom line `192.168.1.10 nas.home` and a valid managed block
 - **WHEN** Host Flow writes /etc/hosts
 - **THEN** only the lines from the opening to the closing marker change
 - **AND** the system entries and `192.168.1.10 nas.home` stay where they were
 
 #### Scenario: No block yet
 
-- **GIVEN** /etc/hosts holds no managed block
+- **GIVEN** /etc/hosts holds no marker line
+- **AND** at least one user profile is active
 - **WHEN** Host Flow writes /etc/hosts
 - **THEN** a blank line and the new block are appended at the end of the file
 
 #### Scenario: Marker not on an exact line
 
-- **GIVEN** the opening marker line of /etc/hosts has trailing spaces
+- **GIVEN** the opening marker line of /etc/hosts has trailing spaces and the closing marker line is exact
+- **AND** at least one user profile is active
 - **WHEN** Host Flow writes /etc/hosts
-- **THEN** the existing block is not recognised and a new block is appended at the end of the file
+- **THEN** the line with the spaces stays as it is and the closing marker line is removed
+- **AND** a new block is appended at the end of the file
 
 #### Scenario: Markers in reverse order
 
-- **GIVEN** the closing marker appears in /etc/hosts before the opening marker
-- **WHEN** Host Flow attempts a write
-- **THEN** Host Flow terminates abruptly and /etc/hosts is left unchanged
+- **GIVEN** the closing marker appears in /etc/hosts before the opening marker, with the line `192.168.1.10 nas.home` between them
+- **AND** at least one user profile is active
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** Host Flow keeps running
+- **AND** both marker lines are removed, `192.168.1.10 nas.home` stays and a new block is appended at the end of the file
+
+#### Scenario: Opening marker only
+
+- **GIVEN** /etc/hosts holds the opening marker followed by the line `192.168.1.10 nas.home` and no closing marker
+- **AND** at least one user profile is active
+- **WHEN** Host Flow writes /etc/hosts twice in a row
+- **THEN** `192.168.1.10 nas.home` is still in the file after both writes
+- **AND** the file holds a single managed block, at the end
+
+#### Scenario: Two blocks
+
+- **GIVEN** /etc/hosts holds two complete managed blocks
+- **AND** at least one user profile is active
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the file holds one opening and one closing marker, with the new block at the end
+- **AND** the records that were inside the old blocks stay in the file outside the managed block, turned into comments
+
+#### Scenario: Records of a broken block switched off
+
+- **GIVEN** /etc/hosts holds the opening marker, `# --- Dev ---`, `10.0.0.5 api.local`, a blank line and then `192.168.1.10 nas.home`, with no closing marker
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the line `10.0.0.5 api.local` becomes `# 10.0.0.5 api.local`
+- **AND** `192.168.1.10 nas.home` stays active
+
+#### Scenario: Broken markers without active profiles
+
+- **GIVEN** /etc/hosts holds only the closing marker
+- **AND** every user profile is inactive
+- **WHEN** Host Flow writes /etc/hosts
+- **THEN** the closing marker line is removed and no block is appended
 
 ### Requirement: Debounced write after every change
 
@@ -221,7 +264,7 @@ A change to /etc/hosts MUST NOT trigger the reconciliation of the Default profil
 
 ### Requirement: Clean /etc/hosts
 
-Settings → Advanced SHALL offer "Clean /etc/hosts" with a Clean button, disabled when /etc/hosts holds no managed block and while a write is in progress. Clean SHALL ask for confirmation with the message "All Host Flow profiles and their records will be removed. The managed block will be removed from /etc/hosts. This action is irreversible." and the buttons Cancel and Remove. Remove SHALL delete every user profile with its records, make the Default profile active, cancel any scheduled write and remove from /etc/hosts the lines from the opening to the closing marker together with one blank line right before them, leaving every other line as it is. When the system component is missing, the profiles SHALL still be deleted and the install prompt SHALL appear instead of the removal.
+Settings → Advanced SHALL offer "Clean /etc/hosts" with the description "Deletes all Host Flow profiles and removes the managed block from /etc/hosts." and a Clean button. The button SHALL be disabled when /etc/hosts holds no managed block and while a write is in progress. Clean SHALL ask for confirmation with the message "All Host Flow profiles and their records will be removed. The managed block will be removed from /etc/hosts. This action is irreversible." and the buttons Cancel and Remove. Remove SHALL delete every user profile with its records, make the Default profile active and cancel any scheduled write. It SHALL then remove the block from /etc/hosts as a write with no active user profile does. When the system component is missing, the profiles SHALL still be deleted and the install prompt SHALL appear instead of the removal. Once the component is installed, the write that follows SHALL remove the block. After Clean, no write SHALL put the block back in /etc/hosts until a user profile is switched on.
 
 #### Scenario: Clean confirmed
 
@@ -248,19 +291,18 @@ Settings → Advanced SHALL offer "Clean /etc/hosts" with a Clean button, disabl
 - **WHEN** the user confirms Clean
 - **THEN** every user profile is deleted
 - **AND** the install prompt appears
-- **AND** once the component is installed, /etc/hosts gets a block holding only the markers and the warning lines instead of losing it
+- **AND** once the component is installed, the block and the blank line before it disappear from /etc/hosts
 
-#### Scenario: Block written again after Clean
+#### Scenario: The block does not come back after Clean
 
 - **GIVEN** the user cleaned /etc/hosts
-- **WHEN** the main window opens again or a profile changes
-- **THEN** a block holding only the markers and the warning lines is written back
+- **WHEN** the main window opens again or the user creates a profile without switching it on
+- **THEN** /etc/hosts still holds no managed block
 
-#### Scenario: Section description contradicts the action
+#### Scenario: Section description
 
-- **GIVEN** the Advanced section shows under "Clean /etc/hosts" the text "Removes the block managed by Host Flow. Profiles will not be deleted."
-- **WHEN** the user confirms Clean
-- **THEN** every user profile and its records are deleted
+- **WHEN** the user opens Settings → Advanced
+- **THEN** "Deletes all Host Flow profiles and removes the managed block from /etc/hosts." appears under "Clean /etc/hosts"
 
 ## Flow
 
@@ -274,7 +316,7 @@ sequenceDiagram
     User->>HF: change a profile or a record
     Note over HF: wait 500 ms, restarted by each newer change
     HF->>H: read current content
-    HF->>SC: content with the block replaced
+    HF->>SC: content with the block replaced, or removed when no user profile is active
     SC->>H: write
     H-->>HF: file changed
     Note over HF: own write, ignored

@@ -37,7 +37,8 @@ final class HelperService: NSObject, HostFlowHelperProtocol {
                 [.posixPermissions: 0o644, .ownerAccountID: 0, .groupOwnerAccountID: 0],
                 ofItemAtPath: tmpURL.path
             )
-            _ = try FileManager.default.replaceItemAt(hostsURL, withItemAt: tmpURL)
+            // usingNewMetadataOnly keeps the temp file's 0644 root:wheel instead of copying the old file's metadata.
+            _ = try FileManager.default.replaceItemAt(hostsURL, withItemAt: tmpURL, options: .usingNewMetadataOnly)
         } catch {
             _ = try? FileManager.default.removeItem(at: tmpURL)
             throw error
