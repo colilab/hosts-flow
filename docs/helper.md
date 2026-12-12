@@ -515,7 +515,7 @@ no-Team-ID constraint rules out `SMAppService.daemon`. This is the explicit
 architectural cost of strategy B2: in exchange for not requiring an Apple
 Developer membership we lose the App Store distribution channel and the
 extra defence-in-depth of the macOS sandbox. The decision is documented
-in this file and in `.task/CHANGELOG.md`.
+in this file and in `CHANGELOG.md`.
 
 ---
 
